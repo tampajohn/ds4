@@ -1,0 +1,75 @@
+/* Included only in experiments/ane/bench.c. No production ABI or server changes. */
+static int bench_fd = -1, bench_rows, bench_batch, bench_cohort;
+static bool bench_force_drafts, bench_pending[2], bench_profile;
+static unsigned bench_calls;
+static double bench_body_s, bench_head_s, bench_wait_s, bench_started;
+
+static bool bench_transfer(void *buf, size_t n, bool send) {
+    while (n) {
+        ssize_t r = send ? write(bench_fd, buf, n) : read(bench_fd, buf, n);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) return false;
+        n -= r;
+        buf = (char *)buf + r;
+    }
+    return true;
+}
+
+static bool bench_collect(ds4_decode_item *items) {
+    if (!bench_pending[bench_cohort]) return true;
+    const double start = now_sec();
+    int32_t token[16];
+    if (!bench_transfer(token, bench_batch * sizeof(int32_t), false)) return false;
+    for (int i = 0; i < bench_batch; i++) {
+        ds4_session *s = items[i].session;
+        if (token[i] < 0 || token[i] >= bench_rows || !s->glm_mtp_have || s->glm_mtp_draft != -1)
+            return false;
+        s->glm_mtp_draft = token[i];
+    }
+    bench_pending[bench_cohort] = false;
+    bench_wait_s += now_sec() - start;
+    return true;
+}
+
+static bool bench_draft_head(ds4_qwen4_gpu_graph *g, const ds4_model *m, const ds4_weights *w,
+                             qwen4_batch_member *mem, int count, int *drafts) {
+    if (count != bench_batch || count > 16 || DS4_N_EMBD != 2048 ||
+        bench_rows <= 0 || bench_rows > (int)DS4_N_VOCAB) return false;
+    /* Timing boundaries are optional. A forced drain also changes Metal scheduling. */
+    if (bench_fd >= 0 || bench_profile) {
+        if (!ds4_gpu_end_commands()) return false;
+        if (bench_profile) bench_body_s += now_sec() - bench_started;
+    }
+    double t = now_sec();
+    bench_calls++;
+    if (bench_fd >= 0) {
+        float x[16 * 2048];
+        size_t bytes = count * 2048 * sizeof(float);
+        if (bench_pending[bench_cohort] ||
+            !ds4_gpu_tensor_read(g->batch_head_x, 0, x, bytes) ||
+            !bench_transfer(x, bytes, true)) return false;
+        /* No placeholder may be consumed. The runner collects in FIFO order
+         * before the next visit to this cohort or before destroying it. */
+        for (int i = 0; i < count; i++) drafts[i] = -1;
+        bench_pending[bench_cohort] = true;
+    } else {
+        if (bench_profile && !glm_graph_begin_commands_if_needed()) return false;
+        bool ok = qwen4_gemv_rows(g->batch_logits, m, w->output, g->batch_head_x, count, bench_rows);
+        for (int i = 0; ok && i < count; i++) {
+            ds4_qwen4_gpu_graph *sg = &mem[i].session->qwen4_graph;
+            const uint64_t bytes = (uint64_t)bench_rows * sizeof(float);
+            ds4_gpu_tensor *row = ds4_gpu_tensor_view(g->batch_logits, i * bytes, bytes);
+            ok = row && ds4_gpu_qwen4_argmax_tensor(sg->mtp_argmax, sg->mtp_argmax_tmp, row, bench_rows);
+            ds4_gpu_tensor_free(row);
+        }
+        if (!ds4_gpu_end_commands()) ok = false;
+        for (int i = 0; ok && i < count; i++) {
+            ds4_qwen4_gpu_graph *sg = &mem[i].session->qwen4_graph;
+            ok = ds4_gpu_tensor_read(sg->mtp_argmax, 0, &drafts[i], sizeof(int32_t)) &&
+                 drafts[i] >= 0 && drafts[i] < bench_rows;
+        }
+        if (!ok) return false;
+    }
+    bench_head_s += now_sec() - t;
+    return true;
+}

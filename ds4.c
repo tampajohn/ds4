@@ -88731,6 +88731,9 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
  * the token that follows: the next pass rewrites its cache entry before
  * anything reads it, and its output is ignored.  parents are the tokens
  * the caller will feed next. */
+#ifdef DS4_ANE_BENCH
+#include "experiments/ane/draft.h"
+#endif
 static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uint32_t *committed,
                                    const int *parents, const uint32_t *idx0, uint32_t N,
                                    ds4_qwen4_gpu_graph *g, const ds4_model *m, const ds4_weights *w, int *drafts) {
@@ -88808,6 +88811,13 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
                                     (uint32_t)count);
     g->R = R_save;
     g->mixed = mixed_save;
+#ifdef DS4_ANE_BENCH
+    /* Only the experimental runner owns the two cohort queues. The target
+     * graph above and the normal engine always score the full vocabulary. */
+    if (!ok || !bench_draft_head(g, m, w, mem, count, drafts)) return false;
+    for (int i = 0; i < count; i++) {
+        ds4_qwen4_gpu_graph *sg = &mem[i].session->qwen4_graph;
+#else
     if (ok) ok = qwen4_gemv(g->batch_logits, m, w->output, g->batch_head_x, (uint32_t)count);
     for (int i = 0; ok && i < count; i++) {
         ds4_qwen4_gpu_graph *sg = &mem[i].session->qwen4_graph;
@@ -88823,6 +88833,7 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
         ok = ds4_gpu_tensor_read(sg->mtp_argmax, 0, &token, sizeof(token)) != 0 &&
              token >= 0 && token < (int32_t)DS4_N_VOCAB;
         drafts[i] = token;
+#endif
         sg->mtp_pos = idx0[i] + committed[i];
         sg->mtp_last_rows = 0;
         sg->mtp_tail_cached = true;
@@ -89913,6 +89924,9 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
         /* the next drafts, when the policy wants them: a session at its
          * context limit simply gets none */
         bool room = qwen4_batch_spec_next(e) && getenv("DS4_QWEN4_NO_BATCH_DRAFT") == NULL;
+#ifdef DS4_ANE_BENCH
+        if (bench_force_drafts) room = true;
+#endif
         for (int i = 0; i < count; i++) {
             if (items[i].session->qwen4_graph.pos + 2u > items[i].session->qwen4_graph.ctx_cap) room = false;
         }
@@ -89941,6 +89955,9 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
             }
         }
         if (room) {
+#ifdef DS4_ANE_BENCH
+            if (bench_profile) bench_started = now_sec();
+#endif
             if (!qwen4_batch_mtp_drafts(mem, count, committed, parents, pos0, N, arena, m, w, drafts)) {
                 (void)ds4_gpu_end_commands();
                 for (int i = 0; i < count; i++) ds4_session_invalidate(items[i].session);

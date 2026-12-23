@@ -1,0 +1,15 @@
+# Invoke from the repository root using make -f experiments/ane/Makefile ane-bench
+include Makefile
+ANE_DIR ?= ../ane-ds4
+.PHONY: ane-bench
+ane-bench: $(ANE_DIR)/bench $(ANE_DIR)/head
+$(ANE_DIR)/bench: experiments/ane/bench.c experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(METAL_LDLIBS)
+$(ANE_DIR)/head: experiments/ane/head.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O $< -o $@
+ane-bench: $(ANE_DIR)/cache
+$(ANE_DIR)/cache: experiments/ane/cache.c ds4.h $(CORE_OBJS)
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)

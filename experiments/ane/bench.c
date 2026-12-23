@@ -1,0 +1,105 @@
+/* A single DS4 instance, independent session caches, optional two-cohort schedule. */
+#define DS4_ANE_BENCH
+#include "../../ds4.c"
+
+static void fail(const char *what) {
+    fprintf(stderr, "ANE benchmark: %s\n", what);
+    exit(1);
+}
+
+int main(int argc, char **argv) {
+    if (argc != 9) fail("model prompt mode cohorts width cycles rows socket");
+    const char *mode = argv[3];
+    int groups = atoi(argv[4]), width = atoi(argv[5]), steps = atoi(argv[6]);
+    int count = groups * width;
+    bench_rows = atoi(argv[7]);
+    bench_fd = atoi(argv[8]);
+    bench_batch = width;
+    bool plain = strcmp(mode, "plain") == 0;
+    bench_profile = strcmp(mode, "profile") == 0;
+    bench_force_drafts = !plain && strcmp(mode, "auto") != 0;
+    if ((groups != 1 && groups != 2) || (width != 4 && width != 8 && width != 16) ||
+        steps < 1 || steps > 256 || (bench_fd >= 0) != !strcmp(mode,"ane") ||
+        (bench_rows != 32768 && bench_rows != 98304 && bench_rows != 248320)) fail("bad arguments");
+    if (qwen4_spec_force_accept()) fail("verification must be enabled");
+    char err[512] = {0};
+    FILE *fp = fopen(argv[2],"rb");
+    if (!fp) fail("prompt input");
+    char src[65536];
+    size_t bytes = fread(src,1,sizeof(src)-1,fp);
+    src[bytes] = 0;
+    fclose(fp);
+    ds4_engine_options opt = {
+        .model_path=argv[1], .backend=DS4_BACKEND_METAL, .n_threads=1,
+        .glm_mtp=!plain, .context_size=1024, .prefill_chunk=256,
+        .placement_session_count_hint=count, .share_session_prefill_workspace=true,
+    };
+    ds4_engine *e = NULL;
+    if (ds4_engine_open(&e,&opt)) fail("engine open");
+    if (DS4_MODEL_VARIANT != DS4_VARIANT_QWEN4_35B || DS4_N_VOCAB!=248320) fail("Qwen4-35B required");
+    ds4_tokens src_ids = {0};
+    ds4_tokenize_text(e,src,&src_ids);
+    ds4_decode_item items[32] = {0};
+    int out[32][520], length[32] = {0};
+    int prompt = 128;
+    if (src_ids.len < prompt + 41*count) fail("prompt too short");
+    for (int i=0; i<count; i++) {
+        ds4_tokens prefix = {.v=src_ids.v+i*41,.len=prompt,.cap=prompt};
+        if (ds4_session_create(&items[i].session,e,opt.context_size) ||
+            ds4_session_sync(items[i].session,&prefix,err,sizeof(err))) fail(err);
+    }
+    ds4_tokens_free(&src_ids);
+    int total = 0, proposed = 0, hits = 0;
+    double start = 0;
+    for (int step=-2; step<steps; step++) {
+        if (step==0) {
+            bench_calls = 0;
+            bench_wait_s = bench_head_s = bench_body_s = 0;
+            start = now_sec();
+        }
+        for (int j=0;j<groups;j++) {
+            bench_cohort=j;
+            ds4_decode_item *batch=items+j*width;
+            if (!bench_collect(batch)) fail("worker result");
+            if (!qwen4_graph_native_session_batch_check(batch,width,e,!plain)) fail("not native batch");
+            int accepted[16][2], n[16];
+            for (int i=0;i<width;i++) {
+                ds4_session *s=batch[i].session;
+                batch[i].token=ds4_session_argmax(s);
+                if (step>=0 && !plain && s->glm_mtp_have && s->glm_mtp_parent==batch[i].token) proposed++;
+            }
+            if (plain) {
+                if (ds4_sessions_eval_batch(batch,width,err,sizeof(err))) fail(err);
+                for (int i=0;i<width;i++) { n[i]=1; accepted[i][0]=batch[i].token; }
+            } else if (ds4_sessions_eval_batch_speculative_argmax(batch,width,accepted,n,err,sizeof(err))) fail(err);
+            for (int i=0;i<width;i++) {
+                int row=j*width+i;
+                if (n[i]<1 || n[i]>2 || accepted[i][0]!=batch[i].token) fail("invalid commit");
+                for (int k=0;k<n[i];k++) out[row][length[row]++]=accepted[i][k];
+                if (step>=0) { total+=n[i]; hits+=n[i]-1; }
+            }
+        }
+        if (step==-1 || step==steps-1) {
+            for (int j=0;j<groups;j++) {
+                bench_cohort=j;
+                if (!bench_collect(items+j*width)) fail("worker drain");
+            }
+        }
+    }
+    double wall=now_sec()-start;
+    if (hits>proposed || (bench_force_drafts && bench_calls!=(unsigned)(steps*groups))) fail("draft accounting");
+    printf("{\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
+           "\"seconds\":%.6f,\"tokens\":%d,\"tps\":%.3f,\"calls\":%u,\"proposed\":%d,\"accepted\":%d,"
+           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"outputs\":[",
+           mode,count,width,steps,bench_rows,wall,total,total/wall,bench_calls,proposed,hits,
+           bench_body_s,bench_head_s,bench_wait_s);
+    for (int i=0;i<count;i++) {
+        printf("%s[",i?",":"");
+        for (int k=0;k<length[i];k++) printf("%s%d",k?",":"",out[i][k]);
+        printf("]");
+        ds4_session_free(items[i].session);
+    }
+    puts("]}");
+    ds4_engine_close(e);
+    return 0;
+}
