@@ -105,3 +105,44 @@ At C=16, demand mapping alone achieved 298.7 tokens/s versus 298.9 for explicit 
 RAM made lookups roughly nine times faster. This did not improve aggregate throughput here. The timer sums blocked lookup durations, some of which overlap GPU work. The OS page cache was uncontrolled. Prefer file-backed storage for this workload and retain RAM for reusable context state. A three-run sequence cannot isolate the cause of the throughput change.
 
 Across 20 runs, all independent-worker variants produced identical complete greedy outputs at each concurrency. The three Metal draft controls matched through the shorter common prefixes. At C=32, Metal drafting with Metal reduction reached 213.3 tokens/s versus 211.5–218.3 for the corresponding file-backed pipeline runs without skipping. This does not establish an ANE speedup.
+
+## Prompt history for the independent Qwen4 worker
+
+For this non-streaming Qwen4 bundle, DS4's default auto policy starts with a cold MTP history. Most historical K/V entries are zero. The prior independent worker inherited that default. Explicitly preparing the predictor history changes proposal quality without changing the target model. The following arms all use the same corrected Core AI decode worker and full target verification. Metal always runs the target prompt. The ANE arm processes each session's draft history while Metal admits the following session.
+
+| Sessions | Accepted with cold history | Accepted with Metal / ANE history | Group admission seconds, cold / Metal / ANE | ANE seed work / exposed wait |
+|---|---:|---:|---:|---:|
+| 8 | 156 / 192 | 163 / 163 | 1.26 / 1.49 / 0.97 | 53 / 6 ms |
+| 16 | 267 / 384 | 297 / 297 | 2.94 / 3.11 / 2.90 | 112 / 6 ms |
+| 32 | 541 / 768 | 593 / 593 | 6.64 / 6.69 / 6.58 | 250 / 8 ms |
+
+Metal and ANE preparation produced identical complete greedy outputs on these short text slices. At C=32 both raised acceptance from 70.4% to 77.2%. About 97% of worker seed time intersected the next session's admission window. This is a host-side overlap measurement. The three configurations ran once per width. Changes in background load and power state limit timing comparisons, particularly at C=8. The acceptance gains come from populating history. No exclusive advantage over Metal preparation is established.
+
+## Read-ahead and early restore
+
+One session of C returns to an 8,192-token checkpoint and appends 128 tokens. The other C−1 sessions generate six batches while the scheduler anticipates the return. These are medians in ms over six samples per cell, two at each of C=8, 16 and 32. Compare against the demand arm within each sweep. The two sweeps had different baseline speeds.
+
+| Sweep | Prediction | Exposed read or correction wait | Time to first token | Largest incumbent gap |
+|---|---|---:|---:|---:|
+| Read ahead | Demand | 31.1 | 222.1 | 77.4 |
+| Read ahead | Hit | 0.02 | 220.1 | 67.8 |
+| Read ahead | Miss | 32.4 | 231.2 | 71.0 |
+| Early restore | Demand | 31.7 | 292.2 | 103.5 |
+| Early restore | Hit | 0.0 | 265.8 | 115.9 |
+| Early restore | Miss | 41.1 | 307.4 | 109.9 |
+
+Hiding the file read alone did little for time to first token. Staging the live session before the request saved 26 ms on a hit, with a 12 ms increase in the median worst gap for existing streams. A miss spent an extra 175 MB reading the stale version. Every trial matched the uninterrupted continuation for 32 tokens. These controlled hits and misses do not estimate actual prediction accuracy. Reserve early restoration for a credible return signal and enough slack in the incumbent stream.
+
+## Selective speculative verification
+
+[Per-run measurements](options.json) cover the prompt-history, restore and confidence experiments. The confidence test used the default cold draft history, the corrected Core AI worker, a 32,768-token shortlist and a full Metal target. The heuristic compares the top two block scores. At C=16 without filtering, the verifier accepted 11 of 63 proposals with gaps under 0.5 and 145 of 148 with gaps of at least 4. There is useful information in these scores. Filtering weak proposals changes how far each session gets during 24 cycles, so later proposals can differ.
+
+The table gives verified tokens/s in the first and reverse-order passes. Compare arms within each pass. Speeds changed considerably between passes. There were two warmups, and measurement includes the final worker drain.
+
+| Sessions | No filter | Minimum gap 0.5 | Minimum gap 1 |
+|---|---|---|---|
+| 8 | 195.0 / 92.2 | 188.4 / 91.5 | 195.0 / 92.9 |
+| 16 | 304.8 / 142.2 | 312.7 / 142.7 | 308.1 / 150.3 |
+| 32 | 400.5 / 202.3 | 352.6 / 209.8 | 340.1 / 207.4 |
+
+At C=32 a threshold of 1 removed 210 of 768 speculative rows but reduced accepted drafts from 541 to 460. That is 13.7% fewer total target rows, including the mandatory first row per session, and 6.2% fewer generated tokens. The throughput effect changed sign in reverse order. Keep the gate optional. Every repeated threshold produced identical complete greedy tokens for its own two runs. All 27 gate and prompt-history trials matched the previous Metal control over their common output lengths. This is a short code sample, with no claim about behavior on a broad task suite.

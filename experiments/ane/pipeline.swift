@@ -41,6 +41,8 @@ func fill(_ x: inout NDArray, _ data: [Float16], _ width: Int, _ offset: Int) {
 }
 var kv0 = NDArray(shape: [16, 192, 1024], scalarType: .float16, strides: [192 * 1024, 1024, 1])
 var kv1 = NDArray(shape: [16, 192, 1024], scalarType: .float16, strides: [192 * 1024, 1024, 1])
+let seedANE = ProcessInfo.processInfo.environment["DS4_ANE_SEED"] != nil
+let gate = ProcessInfo.processInfo.environment["DS4_DRAFT_MARGIN"] != nil
 let skip = ProcessInfo.processInfo.environment["DS4_SKIP_BANKS"] != nil
 let stats = ProcessInfo.processInfo.environment["DS4_BANK_STATS"] != nil
 var activeBanks = 0
@@ -70,7 +72,7 @@ let output = FileHandle.standardOutput
         let pos = Int(meta[i * 2])
         let n = Int(meta[i * 2 + 1])
         precondition(pos >= 0 && n >= 0 && n <= 2 && pos + n <= 192)
-        if pos == 128 || n == 0 {
+        if (pos == 128 && !seedANE) || n == 0 {
           for t in 0..<192 {
             let row = p + (i * 192 + t) * 1024
             if t < 128 && n > 0 {
@@ -138,6 +140,7 @@ let output = FileHandle.standardOutput
     precondition(shape.count == 3 && shape[0] == 16 && shape[1] == rows / 128 && shape[2] == 2)
     for i in 0..<batch {
       var best = -Float16.infinity
+      var second = best
       for j in 0..<(rows / 128) {
         let p = i * stride[0] + j * stride[1]
         let value = ptr[p]
@@ -147,9 +150,19 @@ let output = FileHandle.standardOutput
           break
         }
         if value > best {
+          second = best
           best = value
           ids[i] = Int32(j * 128 + Int(id))
+        } else if value > second {
+          second = value
         }
+      }
+      // Return the FP16 gap between the two best 128-token blocks.
+      // The true runner-up can be inside the winning block.
+      if gate && ids[i] >= 0 {
+        let gap = best - second
+        precondition(gap.isFinite && gap >= 0)
+        ids[i] |= Int32(gap.bitPattern) << 16
       }
     }
   }
@@ -167,8 +180,45 @@ func now() -> Double {
   clock_gettime(CLOCK_MONOTONIC, &ts)
   return Double(ts.tv_sec) + Double(ts.tv_nsec) * 1e-9
 }
+// The prompt path needs K and V only. Use the existing projection graph
+// four times with consecutive rows. No attention or MoE on historical rows.
+@MainActor func seed(_ base: UnsafeMutableRawPointer, _ cache: inout NDArray) async throws {
+  let row = Int(base.assumingMemoryBound(to: Int32.self)[1])
+  precondition(row >= 0 && row < batch)
+  let src = base.advanced(by: 4096).assumingMemoryBound(to: Float.self)
+  for block in 0..<4 {
+    var x = array(32, 10304)
+    x.mutableView(as: Float16.self).withUnsafeMutablePointer { p, _, _ in
+      for i in 0..<(32 * 10304) { p[i] = Float16(src[block * 32 * 10304 + i]) }
+    }
+    var pre = try await functions[0].run(inputs: ["x": x])
+    let states = packed(pre.remove(pre.names.first!)!.ndArray!, 32, 17412)
+    cache.mutableView(as: Float16.self).withUnsafeMutablePointer { p, _, _ in
+      states.withUnsafeBufferPointer { a in
+        for i in 0..<32 {
+          let dst = p + (row * 192 + block * 32 + i) * 1024
+          dst.update(from: a.baseAddress! + i * 17412 + 16388, count: 1024)
+        }
+      }
+    }
+  }
+}
 while let d = try input.read(upToCount: 1), !d.isEmpty {
   let s = Int(d[0])
+  if s == 2 || s == 3 {
+    precondition(seedANE)
+    let base = map.advanced(by: (s - 2) * slotBytes)
+    let group = base.assumingMemoryBound(to: Int32.self)[0]
+    let begin = now()
+    if group == 0 {
+      try await seed(base, &kv0)
+    } else {
+      precondition(group == 1)
+      try await seed(base, &kv1)
+    }
+    try [begin, now()].withUnsafeBytes { try output.write(contentsOf: $0) }
+    continue
+  }
   precondition(s < 2)
   let start = now()
   let ids = s == 0 ? try await infer(0, &kv0) : try await infer(1, &kv1)

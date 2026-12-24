@@ -84880,6 +84880,12 @@ static int ds4_session_sync_internal(ds4_session *s, const ds4_tokens *prompt, c
                 prefill_rc = 1;
                 break;
             }
+#ifdef DS4_ANE_BENCH
+            if (s->qwen4_graph.mtp_R && getenv("DS4_ANE_SEED") && i==0 && chunk==128 && prompt->len==128) {
+                // The worker owns this single-chunk prompt's predictor history.
+                s->qwen4_graph.mtp_pos=128;
+            } else
+#endif
             if (s->qwen4_graph.mtp_R) {
                 /* Full preparation uses lookahead across chunk boundaries.
                  * Cold preparation defers each chunk's final row: snapshots

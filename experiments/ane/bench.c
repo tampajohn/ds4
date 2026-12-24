@@ -23,6 +23,13 @@ int main(int argc, char **argv) {
         if (bench_slots==MAP_FAILED) fail("shared slots");
     }
     for (int i=0;i<3;i++) bench_proj[i]=atoi(argv[9+i]);
+    if (getenv("DS4_DRAFT_MARGIN")) {
+        if (!bench_slots) fail("margin requires independent worker");
+        bench_margin=strtod(getenv("DS4_DRAFT_MARGIN"),NULL);
+        if (!(bench_margin>=0 && bench_margin<65504)) fail("invalid threshold");
+    }
+    bench_seed=getenv("DS4_ANE_SEED")!=NULL;
+    if (bench_seed && !bench_slots) fail("seed requires pipeline");
     bool plain = strcmp(mode, "plain") == 0;
     bench_profile = strcmp(mode, "profile") == 0;
     bench_force_drafts = !plain && strcmp(mode, "auto") != 0;
@@ -74,11 +81,22 @@ int main(int argc, char **argv) {
     int out[32][520], length[32] = {0};
     int prompt = 128;
     if (src_ids.len < prompt + 41*count) fail("prompt too short");
+    double admission=now_sec();
     for (int i=0; i<count; i++) {
+        if (bench_seed && i>=2 && !seed_collect(i%2)) fail("seed collect");
+        if (bench_seed && i) seed_from[(i-1)%2]=now_sec();
         ds4_tokens prefix = {.v=src_ids.v+i*41,.len=prompt,.cap=prompt};
         if (ds4_session_create(&items[i].session,e,opt.context_size) ||
             ds4_session_sync(items[i].session,&prefix,err,sizeof(err))) fail(err);
+        if (bench_seed && i) seed_until[(i-1)%2]=now_sec();
+        if (bench_seed && !seed_submit(items[i].session,&prefix,i)) fail("seed submit");
     }
+    if (bench_seed) {
+        seed_from[(count-1)%2]=seed_until[(count-1)%2]=0;
+        for (int i=count-2;i<count;i++) if (!seed_collect(i%2)) fail("seed drain");
+        memset(bench_slots,0,2*SLOT_BYTES);
+    }
+    admission=now_sec()-admission;
     ds4_tokens_free(&src_ids);
     int total = 0, proposed = 0, hits = 0;
     double start = 0;
@@ -110,6 +128,11 @@ int main(int argc, char **argv) {
                 int row=j*width+i;
                 if (n[i]<1 || n[i]>2 || accepted[i][0]!=batch[i].token) fail("invalid commit");
                 for (int k=0;k<n[i];k++) out[row][length[row]++]=accepted[i][k];
+                if (step>=0 && bench_margin>=0 && batch[i].session->qwen4_graph.pos>0) {
+                    int b=bench_bin[j][i];
+                    bench_hist[b]++;
+                    bench_hits[b]+=n[i]-1;
+                }
                 if (step>=0) { total+=n[i]; hits+=n[i]-1; }
             }
         }
@@ -122,11 +145,13 @@ int main(int argc, char **argv) {
     }
     double wall=now_sec()-start;
     if (hits>proposed || (bench_force_drafts && bench_calls!=(unsigned)(steps*groups))) fail("draft accounting");
-    printf("{\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
+    printf("{\"margin\":%g,\"bins\":[",bench_margin);
+    for (int b=0;b<5;b++) printf("%s[%d,%d]",b?",":"",bench_hist[b],bench_hits[b]);
+    printf("],\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
            "\"seconds\":%.6f,\"tokens\":%d,\"tps\":%.3f,\"calls\":%u,\"proposed\":%d,\"accepted\":%d,"
-           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"worker_s\":%.6f,\"overlap_s\":%.6f,\"serial\":%d,\"reduce\":%d,\"mapped\":%d,\"commit_s\":%.6f,\"ngram_s\":%.6f,\"ram\":%d,\"open_s\":%.6f,\"outputs\":[",
+           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"worker_s\":%.6f,\"overlap_s\":%.6f,\"serial\":%d,\"reduce\":%d,\"mapped\":%d,\"commit_s\":%.6f,\"ngram_s\":%.6f,\"ram\":%d,\"open_s\":%.6f,\"admission_s\":%.6f,\"seed_work\":%.6f,\"seed_wait\":%.6f,\"seed_overlap\":%.6f,\"outputs\":[",
            mode,count,width,steps,bench_rows,wall,total,total/wall,bench_calls,proposed,hits,
-           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count,worker_time,overlap,serial,bench_reduce,mapped!=NULL,bench_reduce_s,bench_ngram_time,opt.ngrams_in_ram,opened);
+           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count,worker_time,overlap,serial,bench_reduce,mapped!=NULL,bench_reduce_s,bench_ngram_time,opt.ngrams_in_ram,opened,admission,seed_work,seed_wait,seed_overlap);
     for (int i=0;i<count;i++) {
         printf("%s[",i?",":"");
         for (int k=0;k<length[i];k++) printf("%s%d",k?",":"",out[i][k]);

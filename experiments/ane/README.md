@@ -124,3 +124,36 @@ The first argument to shift.sh is the width of one cohort. There are two cohorts
 | gpu2, gpu3, gpu4 | Repeats of gpu in different parts of the sweep |
 
 The reduced paths are greedy benchmark modes with zero presence penalty. They retain the chosen next token instead of filling session logits. Do not reuse those sessions for sampling, penalties or logprobs. The metal and CPU reductions run after the same full target projection. The commit_s field starts after Metal completion. It includes CPU reduction, readback and state updates, but excludes the Metal reduction kernels and the next iteration's initial token selection. The ngram_s field measures the batched lookup including BF16 conversion, which can overlap GPU work. It does not measure physical NVMe latency. The OS can serve file reads from RAM. The open_s field includes engine startup and optional preload where recorded. Stage counters cover 48 timed worker calls. The banks timer includes the route union check. They are host timings, and individual stages can overlap work on other devices.
+
+## Confidence, context restoration and draft prefill
+
+Run after preparing the residual worker assets above. The restore benchmark uses temporary files on the local startup disk. Allow about 0.5 GiB for snapshots and a 270 MiB read buffer in addition to engine and session memory. Run one model process at a time.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j4 -f "$a/Makefile" ane-bench all test-qwen4-mtp-policy
+sh "$a/gate.sh"
+sh "$a/seed.sh"
+"$d/restore" ds4flash.gguf ds4.c >"$d/restore.jsonl"
+DS4_READY=1 "$d/restore" ds4flash.gguf ds4.c >"$d/ready.jsonl"
+python3 "$a/options_report.py" "$d" >"$d/options.json"
+```
+
+### Selective verification
+
+DS4_DRAFT_MARGIN selects a minimum difference between the two highest *block* scores in the 32,768-token shortlist. Each block contains 128 tokens. The worker already returns a winner per block internally. The gap overestimates the token-level margin when both top tokens are in the same block. It is a ranking heuristic without calibrated probabilities. The worker encodes this FP16 score in the unused upper bits of each proposal. The runner routes low scores through DS4's single-row path. The target still scores every committed token. Accepted drafts advance the worker by two rows. Every other outcome advances it by one. Scores are grouped at 0.5, 1, 2 and 4. The five pairs in bins contain count and accepted count. Suppressed rows cannot be counted as incorrect drafts because the target never evaluated them as proposals.
+
+### Predicting a return
+
+A separate I/O thread stages one most-recently-used checkpoint while C−1 Metal sessions continue decoding. The benchmark supplies the predicted checkpoint explicitly to model controlled hits and misses. It does not predict a production user's actions. Both snapshots come from the same DS4 instance, model and source stream. A 4,096-token stale version is the miss case, and the user always requests the 8,192-token version. The scheduler compares checkpoint identity before use. It discards a miss and loads the requested version. It appends 128 tokens and checks 32 greedy tokens against an uninterrupted session. Demand, hit and miss run in forward and reverse order with different live incumbent histories.
+
+The files request F_NOCACHE with fsync on save. Device caches are uncontrolled. In restore mode only the read occurs before arrival. In ready mode DS4 also loads the predicted state between incumbent batches three and four. No thread mutates live GPU state concurrently. A ready miss recreates the returning session. Arrival follows six incumbent steps. Check decode_s and max_gap_s as well as first_s since early work can delay incumbents.
+
+### Qwen4 predictor prefill
+
+For this non-streaming model, DS4's auto MTP policy initializes the historical predictor prefix with zeros. It computes the final boundary when the first parent becomes known. DS4_QWEN4_MTP_PREFILL=on computes the historical prefix on Metal. Both controls hand the resulting cache to the independent worker. Earlier references to a native MTP cache in this directory include the default cold history.
+
+DS4_ANE_SEED=1 bypasses that native draft-cache preparation. As soon as Metal finishes a session's 128-token target prefill, the runner passes that session's trunk streams and shifted embeddings to the worker. The worker computes prompt K/V in four groups of 32, stores them in its own cache and acknowledges slot reuse. This can overlap the next session's target prefill. The final row uses the first greedy target token. Only K/V is required for these historical rows. The normal MTP step computes attention and experts for new proposals. This benchmark covers one text chunk and fixed cohort membership. Metal still computes all 40 target layers. It does not establish full Qwen4 target prefill on the ANE.
+
+admission_s covers the group's session creation, prompt processing and seed drain. seed_overlap measures worker time intersecting the following session's creation and sync interval. Timings measure host call windows. Worker preparation ends before the two decode warmups. Decode throughput excludes admission and warmup.

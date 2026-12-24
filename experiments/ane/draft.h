@@ -16,6 +16,10 @@ static bool bench_transfer(int fd, void *buf, size_t n, bool send) {
 }
 
 static unsigned char *bench_slots;
+static bool bench_seed;
+static double seed_work,seed_wait,seed_overlap,seed_from[2],seed_until[2];
+static double bench_margin=-1;
+static int bench_bin[2][16], bench_hist[5], bench_hits[5];
 static double verify_start[2],verify_end[2],worker_time,overlap;
 static bool bench_collect(ds4_decode_item *items) {
     if (!bench_pending[bench_cohort]) return true;
@@ -31,6 +35,20 @@ static bool bench_collect(ds4_decode_item *items) {
     }
     for (int i = 0; i < bench_batch; i++) {
         ds4_session *s = items[i].session;
+        if (bench_margin>=0 && token[i]>=0) {
+            uint16_t bits=(uint32_t)token[i]>>16;
+            _Float16 gap;
+            memcpy(&gap,&bits,sizeof(bits));
+            token[i]&=65535;
+            if (token[i]>=bench_rows || !s->glm_mtp_have || s->glm_mtp_draft!=-1) return false;
+            bench_bin[bench_cohort][i]=(gap>=0.5)+(gap>=1)+(gap>=2)+(gap>=4);
+            if (gap<bench_margin) {
+                // Only suppress the provisional second row. Still advance
+                // the worker's history on the verified first row.
+                s->glm_mtp_have=0;
+                continue;
+            }
+        }
         if (token[i] < 0 || token[i] >= bench_rows || !s->glm_mtp_have || s->glm_mtp_draft != -1)
             return false;
         s->glm_mtp_draft = token[i];
@@ -130,7 +148,7 @@ static bool bench_submit(qwen4_batch_member *mem, const uint32_t *committed,
     for (int i=0;i<bench_batch;i++) {
         ds4_qwen4_gpu_graph *r=&mem[i].session->qwen4_graph;
         if (!committed[i] || committed[i]>mem[i].n || pos[i]+committed[i]>192) return false;
-        if (!bench_next[slot][i]) {
+        if (!bench_next[slot][i] && !bench_seed) {
             unsigned char *kv=p+(2u<<20)+i*262144;
             if (pos[i]!=128 ||
                 !ds4_gpu_tensor_read(r->layer_k_cache[40],0,kv,131072) ||
@@ -197,5 +215,42 @@ static bool bench_read_ids(ds4_qwen4_gpu_graph *arena, uint32_t n) {
         dispatch_apply_f(n,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),NULL,bench_scan);
     }
     for (uint32_t i=0;i<n;i++) if ((unsigned)bench_ids[i]>=DS4_N_VOCAB) return false;
+    return true;
+}
+
+// Slot reuse follows FIFO acknowledgments. At most two prompts are in flight.
+static bool seed_collect(int slot) {
+    double stamp[2],t=now_sec();
+    if (!bench_transfer(bench_fd,stamp,sizeof(stamp),false)) return false;
+    seed_work+=stamp[1]-stamp[0];
+    seed_wait+=now_sec()-t;
+    seed_overlap+=fmax(0.0,fmin(stamp[1],seed_until[slot])-fmax(stamp[0],seed_from[slot]));
+    return true;
+}
+static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
+    ds4_qwen4_gpu_graph *g=&s->qwen4_graph;
+    if (prefix->len!=128 || g->pos!=128 || !g->mtp_tail_valid || g->mtp_pos!=128) return false;
+    uint8_t slot=i%2,command=slot+2;
+    unsigned char *p=bench_slots+slot*SLOT_BYTES;
+    int32_t *meta=(int32_t *)p;
+    meta[0]=i/bench_batch;
+    meta[1]=i%bench_batch;
+    float *x=(float *)(p+4096);
+    int parent=ds4_session_argmax(s);
+    if (parent<0) return false;
+    for (int j=0;j<128;j++,x+=10304) {
+        int next=j==127?parent:prefix->v[j+1];
+        qwen4_ref_row(&s->engine->model,s->engine->weights.token_embd,next,x);
+        if (!ds4_gpu_tensor_read(g->R,j*8192*sizeof(float),x+2048,8192*sizeof(float))) return false;
+        for (int k=0;k<32;k++) {
+            double a=j*(double)g_qwen4_rope_freq[k];
+            x[10240+k]=cos(a)*g_qwen4_rope_mscale;
+            x[10272+k]=sin(a)*g_qwen4_rope_mscale;
+        }
+    }
+    if (!bench_transfer(bench_fd,&command,1,true)) return false;
+    g->mtp_tail_cached=true;
+    g->mtp_tail_next_token=parent;
+    bench_next[meta[0]][meta[1]]=128;
     return true;
 }

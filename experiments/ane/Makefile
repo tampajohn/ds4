@@ -33,3 +33,7 @@ ane-bench: $(ANE_DIR)/pipeline
 $(ANE_DIR)/pipeline: experiments/ane/pipeline.swift
 	mkdir -p $(ANE_DIR)
 	xcrun swiftc -O $< -o $@
+ane-bench: $(ANE_DIR)/restore
+$(ANE_DIR)/restore: experiments/ane/restore.c ds4.h $(CORE_OBJS)
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)

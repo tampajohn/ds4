@@ -1,0 +1,2051 @@
+{
+  "gate": [
+    {
+      "margin": 0,
+      "bins": [
+        [
+          19,
+          4
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          21,
+          10
+        ],
+        [
+          35,
+          32
+        ],
+        [
+          105,
+          104
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 1.784988,
+      "tokens": 348,
+      "tps": 194.959,
+      "calls": 48,
+      "proposed": 192,
+      "accepted": 156,
+      "body_s": 0.0,
+      "head_s": 0.000781,
+      "wait_s": 0.013238,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.636985,
+      "overlap_s": 0.623904,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000117,
+      "ngram_s": 0.042034,
+      "ram": 0,
+      "open_s": 0.484923,
+      "project": "pipeline",
+      "arm": "0",
+      "shared_tokens": 369
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          20,
+          0
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          18,
+          8
+        ],
+        [
+          38,
+          34
+        ],
+        [
+          104,
+          103
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 1.820742,
+      "tokens": 343,
+      "tps": 188.385,
+      "calls": 48,
+      "proposed": 172,
+      "accepted": 151,
+      "body_s": 0.0,
+      "head_s": 0.000697,
+      "wait_s": 0.011794,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.608198,
+      "overlap_s": 0.596521,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.0001,
+      "ngram_s": 0.03775,
+      "ram": 0,
+      "open_s": 0.630231,
+      "project": "pipeline",
+      "arm": "0.5",
+      "shared_tokens": 364
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          17,
+          0
+        ],
+        [
+          11,
+          0
+        ],
+        [
+          20,
+          10
+        ],
+        [
+          39,
+          35
+        ],
+        [
+          105,
+          103
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 1.744011,
+      "tokens": 340,
+      "tps": 194.953,
+      "calls": 48,
+      "proposed": 164,
+      "accepted": 148,
+      "body_s": 0.0,
+      "head_s": 0.000899,
+      "wait_s": 0.016385,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.701033,
+      "overlap_s": 0.684848,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000154,
+      "ngram_s": 0.041694,
+      "ram": 0,
+      "open_s": 0.606292,
+      "project": "pipeline",
+      "arm": "1",
+      "shared_tokens": 361
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          17,
+          0
+        ],
+        [
+          11,
+          0
+        ],
+        [
+          20,
+          10
+        ],
+        [
+          39,
+          35
+        ],
+        [
+          105,
+          103
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.660819,
+      "tokens": 340,
+      "tps": 92.875,
+      "calls": 48,
+      "proposed": 164,
+      "accepted": 148,
+      "body_s": 0.0,
+      "head_s": 0.000823,
+      "wait_s": 0.014394,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.698651,
+      "overlap_s": 0.684479,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000118,
+      "ngram_s": 0.157505,
+      "ram": 0,
+      "open_s": 0.572147,
+      "admission_s": 1.343402,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "1-rev",
+      "shared_tokens": 361
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          20,
+          0
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          18,
+          8
+        ],
+        [
+          38,
+          34
+        ],
+        [
+          104,
+          103
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.750288,
+      "tokens": 343,
+      "tps": 91.46,
+      "calls": 48,
+      "proposed": 172,
+      "accepted": 151,
+      "body_s": 0.0,
+      "head_s": 0.000927,
+      "wait_s": 0.014224,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.748065,
+      "overlap_s": 0.734028,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000151,
+      "ngram_s": 0.174299,
+      "ram": 0,
+      "open_s": 0.60484,
+      "admission_s": 1.274275,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0.5-rev",
+      "shared_tokens": 364
+    },
+    {
+      "margin": 0,
+      "bins": [
+        [
+          19,
+          4
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          21,
+          10
+        ],
+        [
+          35,
+          32
+        ],
+        [
+          105,
+          104
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.773574,
+      "tokens": 348,
+      "tps": 92.22,
+      "calls": 48,
+      "proposed": 192,
+      "accepted": 156,
+      "body_s": 0.0,
+      "head_s": 0.001047,
+      "wait_s": 0.016609,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.753326,
+      "overlap_s": 0.736891,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.00018,
+      "ngram_s": 0.15126,
+      "ram": 0,
+      "open_s": 0.58917,
+      "admission_s": 1.513033,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0-rev",
+      "shared_tokens": 369
+    },
+    {
+      "margin": 0,
+      "bins": [
+        [
+          63,
+          11
+        ],
+        [
+          47,
+          21
+        ],
+        [
+          61,
+          35
+        ],
+        [
+          65,
+          55
+        ],
+        [
+          148,
+          145
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 2.136037,
+      "tokens": 651,
+      "tps": 304.77,
+      "calls": 48,
+      "proposed": 384,
+      "accepted": 267,
+      "body_s": 0.0,
+      "head_s": 0.001175,
+      "wait_s": 0.013317,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.643499,
+      "overlap_s": 0.630366,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.00025,
+      "ngram_s": 0.073148,
+      "ram": 0,
+      "open_s": 0.554768,
+      "project": "pipeline",
+      "arm": "0",
+      "shared_tokens": 690
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          65,
+          0
+        ],
+        [
+          44,
+          20
+        ],
+        [
+          56,
+          32
+        ],
+        [
+          71,
+          57
+        ],
+        [
+          148,
+          145
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 2.040577,
+      "tokens": 638,
+      "tps": 312.657,
+      "calls": 48,
+      "proposed": 319,
+      "accepted": 254,
+      "body_s": 0.0,
+      "head_s": 0.001018,
+      "wait_s": 0.012136,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.591947,
+      "overlap_s": 0.579948,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000136,
+      "ngram_s": 0.067949,
+      "ram": 0,
+      "open_s": 0.572615,
+      "project": "pipeline",
+      "arm": "0.5",
+      "shared_tokens": 676
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          64,
+          0
+        ],
+        [
+          43,
+          0
+        ],
+        [
+          52,
+          28
+        ],
+        [
+          74,
+          59
+        ],
+        [
+          151,
+          146
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 2.002587,
+      "tokens": 617,
+      "tps": 308.101,
+      "calls": 48,
+      "proposed": 277,
+      "accepted": 233,
+      "body_s": 0.0,
+      "head_s": 0.001028,
+      "wait_s": 0.013499,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.605291,
+      "overlap_s": 0.591939,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000133,
+      "ngram_s": 0.062987,
+      "ram": 0,
+      "open_s": 0.490576,
+      "project": "pipeline",
+      "arm": "1",
+      "shared_tokens": 655
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          64,
+          0
+        ],
+        [
+          43,
+          0
+        ],
+        [
+          52,
+          28
+        ],
+        [
+          74,
+          59
+        ],
+        [
+          151,
+          146
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.104427,
+      "tokens": 617,
+      "tps": 150.325,
+      "calls": 48,
+      "proposed": 277,
+      "accepted": 233,
+      "body_s": 0.0,
+      "head_s": 0.001215,
+      "wait_s": 0.014772,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.69722,
+      "overlap_s": 0.682628,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000151,
+      "ngram_s": 0.157155,
+      "ram": 0,
+      "open_s": 0.827247,
+      "admission_s": 3.028714,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "1-rev",
+      "shared_tokens": 655
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          65,
+          0
+        ],
+        [
+          44,
+          20
+        ],
+        [
+          56,
+          32
+        ],
+        [
+          71,
+          57
+        ],
+        [
+          148,
+          145
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.470814,
+      "tokens": 638,
+      "tps": 142.703,
+      "calls": 48,
+      "proposed": 319,
+      "accepted": 254,
+      "body_s": 0.0,
+      "head_s": 0.002027,
+      "wait_s": 0.017766,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.831785,
+      "overlap_s": 0.814219,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000265,
+      "ngram_s": 0.133137,
+      "ram": 0,
+      "open_s": 0.690965,
+      "admission_s": 3.225109,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0.5-rev",
+      "shared_tokens": 676
+    },
+    {
+      "margin": 0,
+      "bins": [
+        [
+          63,
+          11
+        ],
+        [
+          47,
+          21
+        ],
+        [
+          61,
+          35
+        ],
+        [
+          65,
+          55
+        ],
+        [
+          148,
+          145
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.579552,
+      "tokens": 651,
+      "tps": 142.154,
+      "calls": 48,
+      "proposed": 384,
+      "accepted": 267,
+      "body_s": 0.0,
+      "head_s": 0.001376,
+      "wait_s": 0.012225,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.740853,
+      "overlap_s": 0.728809,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000175,
+      "ngram_s": 0.180801,
+      "ram": 0,
+      "open_s": 0.766319,
+      "admission_s": 2.924117,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0-rev",
+      "shared_tokens": 690
+    },
+    {
+      "margin": 0,
+      "bins": [
+        [
+          125,
+          38
+        ],
+        [
+          90,
+          39
+        ],
+        [
+          118,
+          71
+        ],
+        [
+          147,
+          114
+        ],
+        [
+          288,
+          279
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.268711,
+      "tokens": 1309,
+      "tps": 400.464,
+      "calls": 48,
+      "proposed": 768,
+      "accepted": 541,
+      "body_s": 0.0,
+      "head_s": 0.002468,
+      "wait_s": 0.017727,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.715705,
+      "overlap_s": 0.698223,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000263,
+      "ngram_s": 0.247794,
+      "ram": 0,
+      "open_s": 0.665142,
+      "project": "pipeline",
+      "arm": "0",
+      "shared_tokens": 1391
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          123,
+          0
+        ],
+        [
+          86,
+          38
+        ],
+        [
+          118,
+          70
+        ],
+        [
+          156,
+          120
+        ],
+        [
+          285,
+          274
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.601732,
+      "tokens": 1270,
+      "tps": 352.608,
+      "calls": 48,
+      "proposed": 645,
+      "accepted": 502,
+      "body_s": 0.0,
+      "head_s": 0.002208,
+      "wait_s": 0.014754,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.72261,
+      "overlap_s": 0.708104,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000287,
+      "ngram_s": 0.257453,
+      "ram": 0,
+      "open_s": 0.699596,
+      "project": "pipeline",
+      "arm": "0.5",
+      "shared_tokens": 1349
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          125,
+          0
+        ],
+        [
+          85,
+          0
+        ],
+        [
+          114,
+          68
+        ],
+        [
+          158,
+          119
+        ],
+        [
+          286,
+          273
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.610875,
+      "tokens": 1228,
+      "tps": 340.084,
+      "calls": 48,
+      "proposed": 558,
+      "accepted": 460,
+      "body_s": 0.0,
+      "head_s": 0.001965,
+      "wait_s": 0.012173,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.671704,
+      "overlap_s": 0.659717,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000213,
+      "ngram_s": 0.23294,
+      "ram": 0,
+      "open_s": 0.678366,
+      "project": "pipeline",
+      "arm": "1",
+      "shared_tokens": 1307
+    },
+    {
+      "margin": 1,
+      "bins": [
+        [
+          125,
+          0
+        ],
+        [
+          85,
+          0
+        ],
+        [
+          114,
+          68
+        ],
+        [
+          158,
+          119
+        ],
+        [
+          286,
+          273
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 5.921449,
+      "tokens": 1228,
+      "tps": 207.382,
+      "calls": 48,
+      "proposed": 558,
+      "accepted": 460,
+      "body_s": 0.0,
+      "head_s": 0.002067,
+      "wait_s": 0.014933,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.683143,
+      "overlap_s": 0.668405,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000228,
+      "ngram_s": 0.262746,
+      "ram": 0,
+      "open_s": 0.726439,
+      "admission_s": 6.545641,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "1-rev",
+      "shared_tokens": 1307
+    },
+    {
+      "margin": 0.5,
+      "bins": [
+        [
+          123,
+          0
+        ],
+        [
+          86,
+          38
+        ],
+        [
+          118,
+          70
+        ],
+        [
+          156,
+          120
+        ],
+        [
+          285,
+          274
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 6.05462,
+      "tokens": 1270,
+      "tps": 209.757,
+      "calls": 48,
+      "proposed": 645,
+      "accepted": 502,
+      "body_s": 0.0,
+      "head_s": 0.002266,
+      "wait_s": 0.01445,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.737963,
+      "overlap_s": 0.723727,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000258,
+      "ngram_s": 0.240445,
+      "ram": 0,
+      "open_s": 0.629224,
+      "admission_s": 6.616847,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0.5-rev",
+      "shared_tokens": 1349
+    },
+    {
+      "margin": 0,
+      "bins": [
+        [
+          125,
+          38
+        ],
+        [
+          90,
+          39
+        ],
+        [
+          118,
+          71
+        ],
+        [
+          147,
+          114
+        ],
+        [
+          288,
+          279
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 6.471381,
+      "tokens": 1309,
+      "tps": 202.275,
+      "calls": 48,
+      "proposed": 768,
+      "accepted": 541,
+      "body_s": 0.0,
+      "head_s": 0.002219,
+      "wait_s": 0.015539,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.693726,
+      "overlap_s": 0.678392,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000249,
+      "ngram_s": 0.236686,
+      "ram": 0,
+      "open_s": 0.589573,
+      "admission_s": 6.833214,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "0-rev",
+      "shared_tokens": 1391
+    }
+  ],
+  "seed": [
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.429994,
+      "tokens": 348,
+      "tps": 101.458,
+      "calls": 48,
+      "proposed": 192,
+      "accepted": 156,
+      "body_s": 0.0,
+      "head_s": 0.000823,
+      "wait_s": 0.015122,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.650687,
+      "overlap_s": 0.635735,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000137,
+      "ngram_s": 0.146572,
+      "ram": 0,
+      "open_s": 0.620197,
+      "admission_s": 1.262208,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "cold",
+      "shared_tokens": 369
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 3.393203,
+      "tokens": 355,
+      "tps": 104.621,
+      "calls": 48,
+      "proposed": 192,
+      "accepted": 163,
+      "body_s": 0.0,
+      "head_s": 0.000962,
+      "wait_s": 0.013093,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.779073,
+      "overlap_s": 0.766165,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000166,
+      "ngram_s": 0.059126,
+      "ram": 0,
+      "open_s": 0.73916,
+      "admission_s": 1.494199,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "metal",
+      "shared_tokens": 369
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 8,
+      "width": 4,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 2.466596,
+      "tokens": 355,
+      "tps": 143.923,
+      "calls": 48,
+      "proposed": 192,
+      "accepted": 163,
+      "body_s": 0.0,
+      "head_s": 0.000809,
+      "wait_s": 0.016115,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.678318,
+      "overlap_s": 0.662385,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000133,
+      "ngram_s": 0.060133,
+      "ram": 0,
+      "open_s": 0.613409,
+      "admission_s": 0.967856,
+      "seed_work": 0.053267,
+      "seed_wait": 0.006252,
+      "seed_overlap": 0.047059,
+      "project": "pipeline",
+      "arm": "ane",
+      "shared_tokens": 369
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.178529,
+      "tokens": 651,
+      "tps": 155.796,
+      "calls": 48,
+      "proposed": 384,
+      "accepted": 267,
+      "body_s": 0.0,
+      "head_s": 0.001247,
+      "wait_s": 0.012036,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.667859,
+      "overlap_s": 0.655986,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000171,
+      "ngram_s": 0.200507,
+      "ram": 0,
+      "open_s": 0.577963,
+      "admission_s": 2.944943,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "cold",
+      "shared_tokens": 690
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.416874,
+      "tokens": 681,
+      "tps": 154.181,
+      "calls": 48,
+      "proposed": 384,
+      "accepted": 297,
+      "body_s": 0.0,
+      "head_s": 0.001595,
+      "wait_s": 0.017577,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.74003,
+      "overlap_s": 0.722704,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.00019,
+      "ngram_s": 0.172511,
+      "ram": 0,
+      "open_s": 0.633182,
+      "admission_s": 3.108825,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "metal",
+      "shared_tokens": 690
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 16,
+      "width": 8,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 4.252817,
+      "tokens": 681,
+      "tps": 160.129,
+      "calls": 48,
+      "proposed": 384,
+      "accepted": 297,
+      "body_s": 0.0,
+      "head_s": 0.001551,
+      "wait_s": 0.01707,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.746437,
+      "overlap_s": 0.729583,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000188,
+      "ngram_s": 0.148372,
+      "ram": 0,
+      "open_s": 0.661504,
+      "admission_s": 2.900563,
+      "seed_work": 0.111666,
+      "seed_wait": 0.006068,
+      "seed_overlap": 0.105656,
+      "project": "pipeline",
+      "arm": "ane",
+      "shared_tokens": 690
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 6.226157,
+      "tokens": 1309,
+      "tps": 210.242,
+      "calls": 48,
+      "proposed": 768,
+      "accepted": 541,
+      "body_s": 0.0,
+      "head_s": 0.002442,
+      "wait_s": 0.013663,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.687164,
+      "overlap_s": 0.673688,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000239,
+      "ngram_s": 0.267513,
+      "ram": 0,
+      "open_s": 0.452279,
+      "admission_s": 6.644175,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "cold",
+      "shared_tokens": 1391
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 6.049947,
+      "tokens": 1361,
+      "tps": 224.961,
+      "calls": 48,
+      "proposed": 768,
+      "accepted": 593,
+      "body_s": 0.0,
+      "head_s": 0.002038,
+      "wait_s": 0.012186,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.677063,
+      "overlap_s": 0.665064,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000233,
+      "ngram_s": 0.22273,
+      "ram": 0,
+      "open_s": 0.659396,
+      "admission_s": 6.694653,
+      "seed_work": 0.0,
+      "seed_wait": 0.0,
+      "seed_overlap": 0.0,
+      "project": "pipeline",
+      "arm": "metal",
+      "shared_tokens": 1387
+    },
+    {
+      "margin": -1,
+      "bins": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "mode": "ane",
+      "c": 32,
+      "width": 16,
+      "cycles": 24,
+      "rows": 32768,
+      "seconds": 6.14921,
+      "tokens": 1361,
+      "tps": 221.329,
+      "calls": 48,
+      "proposed": 768,
+      "accepted": 593,
+      "body_s": 0.0,
+      "head_s": 0.002652,
+      "wait_s": 0.015101,
+      "projection_s": 0.0,
+      "projection_calls": 0,
+      "worker_s": 0.755554,
+      "overlap_s": 0.740684,
+      "serial": 0,
+      "reduce": 2,
+      "mapped": 0,
+      "commit_s": 0.000252,
+      "ngram_s": 0.205225,
+      "ram": 0,
+      "open_s": 0.58587,
+      "admission_s": 6.576881,
+      "seed_work": 0.250442,
+      "seed_wait": 0.007725,
+      "seed_overlap": 0.242863,
+      "project": "pipeline",
+      "arm": "ane",
+      "shared_tokens": 1387
+    }
+  ],
+  "restore": [
+    {
+      "c": 8,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.299023,
+      "max_gap_s": 0.05255,
+      "spec_s": 0.0,
+      "wait_s": 0.030212,
+      "load_s": 0.015127,
+      "first_s": 0.210254,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.247043,
+      "max_gap_s": 0.043508,
+      "spec_s": 0.030743,
+      "wait_s": 2.4e-05,
+      "load_s": 0.016167,
+      "first_s": 0.184366,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.257379,
+      "max_gap_s": 0.04494,
+      "spec_s": 0.018788,
+      "wait_s": 0.030411,
+      "load_s": 0.016965,
+      "first_s": 0.210266,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.276689,
+      "max_gap_s": 0.050052,
+      "spec_s": 0.019055,
+      "wait_s": 0.030705,
+      "load_s": 0.0168,
+      "first_s": 0.224434,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.274604,
+      "max_gap_s": 0.048073,
+      "spec_s": 0.030245,
+      "wait_s": 1.9e-05,
+      "load_s": 0.015524,
+      "first_s": 0.197404,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.271469,
+      "max_gap_s": 0.04849,
+      "spec_s": 0.0,
+      "wait_s": 0.030394,
+      "load_s": 0.015637,
+      "first_s": 0.219436,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.431371,
+      "max_gap_s": 0.0839,
+      "spec_s": 0.0,
+      "wait_s": 0.033575,
+      "load_s": 0.016227,
+      "first_s": 0.22372,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.355705,
+      "max_gap_s": 0.063832,
+      "spec_s": 0.030717,
+      "wait_s": 2.2e-05,
+      "load_s": 0.018595,
+      "first_s": 0.206169,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.376564,
+      "max_gap_s": 0.068969,
+      "spec_s": 0.019118,
+      "wait_s": 0.033384,
+      "load_s": 0.015439,
+      "first_s": 0.227574,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.383491,
+      "max_gap_s": 0.073005,
+      "spec_s": 0.018965,
+      "wait_s": 0.033479,
+      "load_s": 0.017034,
+      "first_s": 0.234789,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.394496,
+      "max_gap_s": 0.071726,
+      "spec_s": 0.03087,
+      "wait_s": 1.9e-05,
+      "load_s": 0.022507,
+      "first_s": 0.235596,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 16,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.408891,
+      "max_gap_s": 0.07083,
+      "spec_s": 0.0,
+      "wait_s": 0.031391,
+      "load_s": 0.019123,
+      "first_s": 0.246647,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.59714,
+      "max_gap_s": 0.127306,
+      "spec_s": 0.0,
+      "wait_s": 0.03083,
+      "load_s": 0.015213,
+      "first_s": 0.220406,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.54413,
+      "max_gap_s": 0.105425,
+      "spec_s": 0.031915,
+      "wait_s": 2.6e-05,
+      "load_s": 0.021122,
+      "first_s": 0.233989,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.649099,
+      "max_gap_s": 0.121528,
+      "spec_s": 0.022557,
+      "wait_s": 0.03571,
+      "load_s": 0.025567,
+      "first_s": 0.277543,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.623348,
+      "max_gap_s": 0.117519,
+      "spec_s": 0.020048,
+      "wait_s": 0.03145,
+      "load_s": 0.019373,
+      "first_s": 0.267731,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.608025,
+      "max_gap_s": 0.117854,
+      "spec_s": 0.031906,
+      "wait_s": 2.3e-05,
+      "load_s": 0.0247,
+      "first_s": 0.258443,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 32,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.642061,
+      "max_gap_s": 0.120859,
+      "spec_s": 0.0,
+      "wait_s": 0.034592,
+      "load_s": 0.019853,
+      "first_s": 0.261045,
+      "matched": 32,
+      "strategy": "restore"
+    },
+    {
+      "c": 8,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.418069,
+      "max_gap_s": 0.071788,
+      "spec_s": 0.0,
+      "wait_s": 0.031083,
+      "load_s": 0.01747,
+      "first_s": 0.278969,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 8,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.351272,
+      "max_gap_s": 0.076026,
+      "spec_s": 0.030653,
+      "wait_s": 0.0,
+      "load_s": 0.0,
+      "first_s": 0.232321,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 8,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.359096,
+      "max_gap_s": 0.067508,
+      "spec_s": 0.019307,
+      "wait_s": 0.036431,
+      "load_s": 0.018025,
+      "first_s": 0.283747,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 8,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.401551,
+      "max_gap_s": 0.079332,
+      "spec_s": 0.019525,
+      "wait_s": 0.040776,
+      "load_s": 0.020371,
+      "first_s": 0.296622,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 8,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.368488,
+      "max_gap_s": 0.075842,
+      "spec_s": 0.031082,
+      "wait_s": 0.0,
+      "load_s": -0.0,
+      "first_s": 0.248376,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 8,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.375096,
+      "max_gap_s": 0.07055,
+      "spec_s": 0.0,
+      "wait_s": 0.030935,
+      "load_s": 0.018213,
+      "first_s": 0.28551,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.579246,
+      "max_gap_s": 0.112711,
+      "spec_s": 0.0,
+      "wait_s": 0.031897,
+      "load_s": 0.025617,
+      "first_s": 0.302801,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.501414,
+      "max_gap_s": 0.10897,
+      "spec_s": 0.032884,
+      "wait_s": 0.0,
+      "load_s": -0.0,
+      "first_s": 0.2754,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.61043,
+      "max_gap_s": 0.119135,
+      "spec_s": 0.021557,
+      "wait_s": 0.047004,
+      "load_s": 0.043652,
+      "first_s": 0.335411,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.500596,
+      "max_gap_s": 0.100684,
+      "spec_s": 0.021083,
+      "wait_s": 0.045992,
+      "load_s": 0.03226,
+      "first_s": 0.312539,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.569561,
+      "max_gap_s": 0.122784,
+      "spec_s": 0.036672,
+      "wait_s": 0.0,
+      "load_s": -0.0,
+      "first_s": 0.266059,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 16,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.507727,
+      "max_gap_s": 0.094197,
+      "spec_s": 0.0,
+      "wait_s": 0.034445,
+      "load_s": 0.041121,
+      "first_s": 0.298856,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 0,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.670336,
+      "max_gap_s": 0.134207,
+      "spec_s": 0.0,
+      "wait_s": 0.031438,
+      "load_s": 0.017851,
+      "first_s": 0.256696,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 1,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.818686,
+      "max_gap_s": 0.169599,
+      "spec_s": 0.032544,
+      "wait_s": 1e-06,
+      "load_s": -0.0,
+      "first_s": 0.339991,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 2,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.911732,
+      "max_gap_s": 0.172994,
+      "spec_s": 0.025741,
+      "wait_s": 0.04137,
+      "load_s": 0.029125,
+      "first_s": 0.337559,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 3,
+      "mode": "miss",
+      "bytes": 282273888,
+      "wasted": 174712928,
+      "decode_s": 0.693297,
+      "max_gap_s": 0.129515,
+      "spec_s": 0.020241,
+      "wait_s": 0.039995,
+      "load_s": 0.024215,
+      "first_s": 0.302292,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 4,
+      "mode": "hit",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.688529,
+      "max_gap_s": 0.13781,
+      "spec_s": 0.032097,
+      "wait_s": 0.0,
+      "load_s": -0.0,
+      "first_s": 0.265532,
+      "matched": 32,
+      "strategy": "ready"
+    },
+    {
+      "c": 32,
+      "trial": 5,
+      "mode": "demand",
+      "bytes": 282273888,
+      "wasted": 0,
+      "decode_s": 0.794549,
+      "max_gap_s": 0.157814,
+      "spec_s": 0.0,
+      "wait_s": 0.032469,
+      "load_s": 0.024137,
+      "first_s": 0.352413,
+      "matched": 32,
+      "strategy": "ready"
+    }
+  ]
+}
