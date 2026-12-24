@@ -42,9 +42,32 @@ int main(int argc, char **argv) {
         .glm_mtp=!plain, .context_size=1024, .prefill_chunk=256,
         .placement_session_count_hint=count, .share_session_prefill_workspace=true,
     };
+    opt.ngrams_in_ram=getenv("DS4_BENCH_RAM")!=NULL;
+    if (opt.ngrams_in_ram && getenv("DS4_BENCH_MAP")) fail("choose one storage mode");
+    double opened=now_sec();
     ds4_engine *e = NULL;
     if (ds4_engine_open(&e,&opt)) fail("engine open");
+    opened=now_sec()-opened;
     if (DS4_MODEL_VARIANT != DS4_VARIANT_QWEN4_35B || DS4_N_VOCAB!=248320) fail("Qwen4-35B required");
+    const char *reduce=getenv("DS4_BENCH_REDUCE");
+    if (reduce) {
+        if (plain || (!strcmp(mode,"auto"))) fail("requires forced MTP");
+        bench_reduce=!strcmp(reduce,"cpu")?1:!strcmp(reduce,"gpu")?2:0;
+        if (!bench_reduce) fail("unknown reduction");
+        if (bench_reduce==2) {
+            bench_indices=ds4_gpu_tensor_alloc(32*4);
+            bench_scratch=ds4_gpu_tensor_alloc(((DS4_N_VOCAB+4095)/4096)*8);
+            if (!bench_indices || !bench_scratch) fail("argmax buffers");
+        }
+    }
+    void *mapped=NULL;
+    if (getenv("DS4_BENCH_MAP")) {
+        ds4_model *m=&e->model;
+        if (!m->ngram_tensor || m->ngram_memory) fail("n-gram table");
+        mapped=mmap(NULL,m->ngram_tensor->bytes,PROT_READ,MAP_PRIVATE,m->ngram_fd,m->ngram_file_offset);
+        if (mapped==MAP_FAILED) fail("mmap");
+        m->ngram_memory=mapped;
+    }
     ds4_tokens src_ids = {0};
     ds4_tokenize_text(e,src,&src_ids);
     ds4_decode_item items[32] = {0};
@@ -61,6 +84,7 @@ int main(int argc, char **argv) {
     double start = 0;
     for (int step=-2; step<steps; step++) {
         if (step==0) {
+            bench_reduce_s=bench_ngram_time=0;
             worker_time=overlap=0;
             bench_calls = 0; bench_proj_s = 0; bench_proj_count = 0;
             bench_wait_s = bench_head_s = bench_body_s = 0;
@@ -74,7 +98,7 @@ int main(int argc, char **argv) {
             int accepted[16][2], n[16];
             for (int i=0;i<width;i++) {
                 ds4_session *s=batch[i].session;
-                batch[i].token=ds4_session_argmax(s);
+                batch[i].token=bench_seen[j]?bench_parent[j][i]:ds4_session_argmax(s);
                 if (step>=0 && !plain && s->glm_mtp_have && s->glm_mtp_parent==batch[i].token) proposed++;
             }
             if (plain) {
@@ -100,9 +124,9 @@ int main(int argc, char **argv) {
     if (hits>proposed || (bench_force_drafts && bench_calls!=(unsigned)(steps*groups))) fail("draft accounting");
     printf("{\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
            "\"seconds\":%.6f,\"tokens\":%d,\"tps\":%.3f,\"calls\":%u,\"proposed\":%d,\"accepted\":%d,"
-           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"worker_s\":%.6f,\"overlap_s\":%.6f,\"serial\":%d,\"outputs\":[",
+           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"worker_s\":%.6f,\"overlap_s\":%.6f,\"serial\":%d,\"reduce\":%d,\"mapped\":%d,\"commit_s\":%.6f,\"ngram_s\":%.6f,\"ram\":%d,\"open_s\":%.6f,\"outputs\":[",
            mode,count,width,steps,bench_rows,wall,total,total/wall,bench_calls,proposed,hits,
-           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count,worker_time,overlap,serial);
+           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count,worker_time,overlap,serial,bench_reduce,mapped!=NULL,bench_reduce_s,bench_ngram_time,opt.ngrams_in_ram,opened);
     for (int i=0;i<count;i++) {
         printf("%s[",i?",":"");
         for (int k=0;k<length[i];k++) printf("%s%d",k?",":"",out[i][k]);
@@ -110,6 +134,12 @@ int main(int argc, char **argv) {
         ds4_session_free(items[i].session);
     }
     puts("]}");
+    if (mapped) {
+        e->model.ngram_memory=NULL;
+        munmap(mapped,e->model.ngram_tensor->bytes);
+    }
+    ds4_gpu_tensor_free(bench_indices);
+    ds4_gpu_tensor_free(bench_scratch);
     ds4_engine_close(e);
     return 0;
 }

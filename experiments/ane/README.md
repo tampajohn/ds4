@@ -101,3 +101,26 @@ The graphs use 16 padded sessions and two possible committed rows per session. O
 The optional residual export adds a second INT4 matrix approximating the quantization residual for dense projections. Routed expert banks and the vocabulary head retain single INT4 weights. Router, injection, normalization and diagonal correction use FP16. All Core AI models request the Neural Engine. Host work still includes tensor packing, KV updates and the final comparison of block winners. Memory mapping avoids tensor payloads on the socket. Format conversion and local tensor copies remain.
 
 Use DS4_BENCH_SERIAL=1 to wait immediately on each cohort. The normal two-cohort runner waits before reuse and drains at timing boundaries. The worker and verifier report CLOCK_MONOTONIC intervals. The report measures host-side overlap of inference calls with the other cohort's Metal verification interval through command completion. It cannot measure simultaneous device instruction execution. The scripts keep per-session token IDs local and emit a summary in ../ane-ds4/pipeline-results.json.
+
+## Moving verification and n-gram reads
+
+These variants use the corrected independent worker above. Prepare the residual directory and run the commands below from the repository root. The final script includes a full host preload. It adds **38.15 GiB** of memory on top of model, cache and operating system usage. Omit that script if the machine lacks headroom.
+
+```sh
+sh experiments/ane/shift.sh 8 standard cpu gpu map mapcpu mapgpu
+sh experiments/ane/placement.sh
+sh experiments/ane/storage.sh
+```
+
+The first argument to shift.sh is the width of one cohort. There are two cohorts. Each subsequent argument names a run. The standard arm retains the existing file reads and full-logit path. All arms with an ANE worker use residual correction. The metalgpu control keeps the predictor on Metal. All use the same 32,768-row shortlist and full 248,320-row verifier. The report in ../ane-ds4/placement-results.json omits generated IDs. Raw results stay outside the repo.
+
+| Experiment | Behavior |
+|---|---|
+| cpu | Parallel CPU argmax directly on completed Metal output rows using dispatch_apply_f |
+| gpu | Encode one Metal argmax per target row before command buffer completion and read only IDs |
+| map | Demand-map the BF16 table from its original GGUF file instead of explicit parallel reads |
+| ram | Use DS4's existing ngrams_in_ram option to preload all rows before prefill |
+| skip | CPU checks the union of live routes across the cohort and skips exactly zero-contribution expert banks |
+| gpu2, gpu3, gpu4 | Repeats of gpu in different parts of the sweep |
+
+The reduced paths are greedy benchmark modes with zero presence penalty. They retain the chosen next token instead of filling session logits. Do not reuse those sessions for sampling, penalties or logprobs. The metal and CPU reductions run after the same full target projection. The commit_s field starts after Metal completion. It includes CPU reduction, readback and state updates, but excludes the Metal reduction kernels and the next iteration's initial token selection. The ngram_s field measures the batched lookup including BF16 conversion, which can overlap GPU work. It does not measure physical NVMe latency. The OS can serve file reads from RAM. The open_s field includes engine startup and optional preload where recorded. Stage counters cover 48 timed worker calls. The banks timer includes the route union check. They are host timings, and individual stages can overlap work on other devices.

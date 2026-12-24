@@ -162,3 +162,40 @@ static bool bench_submit(qwen4_batch_member *mem, const uint32_t *committed,
     bench_head_s+=now_sec()-t;
     return true;
 }
+
+/* Greedy-only experiment. No consumer may request full logits after this. */
+static int bench_reduce, bench_ids[32], bench_parent[2][16];
+static int bench_seen[2];
+static double bench_reduce_s;
+static ds4_gpu_tensor *bench_indices, *bench_scratch;
+static const float *bench_shared;
+
+static void bench_scan(void *unused, size_t i) {
+    (void)unused;
+    bench_ids[i]=sample_argmax_unrolled8(bench_shared+i*DS4_N_VOCAB,DS4_N_VOCAB);
+}
+
+static bool bench_encode_ids(ds4_qwen4_gpu_graph *arena, uint32_t n) {
+    const uint64_t bytes=DS4_N_VOCAB*sizeof(float);
+    for (uint32_t i=0;i<n;i++) {
+        ds4_gpu_tensor *row=ds4_gpu_tensor_view(arena->batch_logits,i*bytes,bytes);
+        ds4_gpu_tensor *id=ds4_gpu_tensor_view(bench_indices,i*4,4);
+        bool ok=row && id && ds4_gpu_qwen4_argmax_tensor(id,bench_scratch,row,DS4_N_VOCAB);
+        ds4_gpu_tensor_free(row);
+        ds4_gpu_tensor_free(id);
+        if (!ok) return false;
+    }
+    return true;
+}
+
+static bool bench_read_ids(ds4_qwen4_gpu_graph *arena, uint32_t n) {
+    if (bench_reduce==2) {
+        if (!ds4_gpu_tensor_read(bench_indices,0,bench_ids,n*sizeof(int))) return false;
+    } else {
+        bench_shared=ds4_gpu_tensor_contents(arena->batch_logits);
+        if (!bench_shared) return false;
+        dispatch_apply_f(n,dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),NULL,bench_scan);
+    }
+    for (uint32_t i=0;i<n;i++) if ((unsigned)bench_ids[i]>=DS4_N_VOCAB) return false;
+    return true;
+}

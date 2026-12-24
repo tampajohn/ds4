@@ -72,3 +72,36 @@ A second sweep used two INT4 matrices for each dense projection, with one approx
 The second INT4 pass closed most of the acceptance gap. At C=32 it recovered 135 of the 154 lost accepts. Worker overlap was 93.9–97.0% across the corrected runs. The isolated corrected worker drew 1.64 W ANE versus 0.001 W idle, with GPU power near 1.92 W in both windows. The pipeline has no consistent throughput advantage over Metal in these runs.
 
 All 21 runs matched the Metal shortlist control over each session's common greedy prefix including warmup. The serial and pipelined single-pass arms matched through their entire outputs, as did the two corrected arms. This tests the fixed text benchmark only. Sustained long-context serving, sparse attention, randomized arrivals and generated answer quality on agent tasks remain unmeasured.
+
+## Verifier placement, expert scheduling and storage
+
+The following tests used AC power, two cohorts, the corrected worker and the same 24-cycle greedy workload. [All measurements](placement-results.json) include the other controls and timings. These short single passes are useful for finding avoidable work. Performance drift was substantial, including 316.4 then 139.9 tokens/s on two separate C=16 runs of the same GPU-reduction configuration. Some runs overlapped compilation of a later benchmark binary. Small throughput differences need controlled replication.
+
+| Sessions | Original tok/s | Shared CPU tok/s | Metal reduction tok/s | Host commit time in the same order |
+|---|---:|---:|---:|---|
+| 16 | 298.9 | 316.7 | 316.4 | 54.1 / 8.5 / 0.16 ms |
+| 32 | 208.4 | 216.5 | 218.3 | 99.8 / 12.2 / 0.24 ms |
+
+The CPU can scan completed Metal buffers directly. Alternatively, Metal can reduce all target rows to token IDs in the verification command buffer. Both avoid copying the full logits into session storage and rescanning the chosen row to start the next step. At C=32 with two verified rows per session, full readback alone is 60.625 MiB per cycle, versus 256 bytes of IDs. These are logical transfer sizes in unified memory. Metal still reads the logits and performs the reduction. That work is included in throughput and excluded from the host commit timer.
+
+| Sessions | Inactive banks out of 768 | Skippable calls |
+|---|---:|---:|
+| 8 | 121 | 15.8% |
+| 16 | 36 | 4.7% |
+| 32 | 11 | 1.4% |
+
+At C=8 the worker spent 432 ms in expert banks with all calls enabled and 339 ms with empty banks skipped. At C=32 the corresponding figures were 419 and 404 ms. The C=32 baseline exposed only 13.5 ms of worker wait across the run. Sparsity per token does not imply sparsity across the union of a cohort's experts. Whole-bank skipping offers limited benefit at high concurrency. The C=16 no-skip repeat lost its optional stage log during a script change. The count for C=16 comes from the skip run.
+
+### RAM versus file-backed n-grams
+
+At C=16, demand mapping alone achieved 298.7 tokens/s versus 298.9 for explicit reads. At C=32 we bracketed a full preload with ordinary file-backed runs, using Metal reduction and the same corrected ANE predictor in all three.
+
+| Storage | Engine open | Timed n-gram calls | Verified tokens/s |
+|---|---:|---:|---:|
+| File-backed before | 0.57 s | 229 ms | 212.1 |
+| 38.15 GiB host preload | 4.46 s | 26 ms | 198.1 |
+| File-backed after | 0.55 s | 245 ms | 211.5 |
+
+RAM made lookups roughly nine times faster. This did not improve aggregate throughput here. The timer sums blocked lookup durations, some of which overlap GPU work. The OS page cache was uncontrolled. Prefer file-backed storage for this workload and retain RAM for reusable context state. A three-run sequence cannot isolate the cause of the throughput change.
+
+Across 20 runs, all independent-worker variants produced identical complete greedy outputs at each concurrency. The three Metal draft controls matched through the shorter common prefixes. At C=32, Metal drafting with Metal reduction reached 213.3 tokens/s versus 211.5–218.3 for the corresponding file-backed pipeline runs without skipping. This does not establish an ANE speedup.

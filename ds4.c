@@ -88208,14 +88208,23 @@ static bool qwen4_batch_stage_embeddings(ds4_decode_item *items, int count,
  * rather than compute, and the first trunk layer does not need them: the PLE
  * layer that does sits at trunk index one.  Reading them after that layer has
  * been submitted lets the wait overlap GPU work instead of preceding it. */
+#ifdef DS4_ANE_BENCH
+static double bench_ngram_time;
+#endif
 static bool qwen4_batch_stage_ngrams(int count,
                                      const ds4_model *m, ds4_qwen4_gpu_graph *g,
                                      const uint32_t *ids) {
     float *row = g->host_row;
+#ifdef DS4_ANE_BENCH
+    double begin_read=now_sec();
+#endif
     if (!qwen4_ngram_read(m, ids, (size_t)count * DS4_N_PLE_HEADS, row)) {
         fprintf(stderr, "ds4: n-gram read failed: %s\n", strerror(errno));
         return false;
     }
+#ifdef DS4_ANE_BENCH
+    bench_ngram_time+=now_sec()-begin_read;
+#endif
     return ds4_gpu_tensor_write(g->ple_emb, 0, row,
                                 (uint64_t)count * DS4_N_EMBD * sizeof(float)) != 0;
 }
@@ -89868,9 +89877,13 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
 #endif
         bool ok = ds4_gpu_begin_commands() != 0 &&
                   qwen4_graph_encode_native_session_batch_ragged(mem, count, N, arena, m, w);
+#ifdef DS4_ANE_BENCH
+        if (ok && bench_reduce==2) ok=bench_encode_ids(arena,N);
+#endif
         if (!ds4_gpu_end_commands()) ok = false;
 #ifdef DS4_ANE_BENCH
         verify_end[bench_cohort]=now_sec();
+        if (ok && bench_reduce) ok=bench_read_ids(arena,N);
 #endif
         for (int i = 0; i < count; i++) {
             ds4_qwen4_gpu_graph *g = &items[i].session->qwen4_graph;
@@ -89887,26 +89900,41 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
         for (int i = 0; i < count; i++) {
             ds4_session *s = items[i].session;
             ds4_qwen4_gpu_graph *g = &s->qwen4_graph;
+            float *rows = NULL;
+#ifdef DS4_ANE_BENCH
+            if (bench_reduce && s->presence_penalty!=0.0f) return 1;
+            if (!bench_reduce) {
+#endif
             if (!s->qwen4_verify_logits) s->qwen4_verify_logits = xmalloc(4u * (size_t)V * sizeof(float));
-            float *rows = s->qwen4_verify_logits;
+            rows = s->qwen4_verify_logits;
             if (!ds4_gpu_tensor_read(arena->batch_logits, (uint64_t)mem[i].row0 * V * sizeof(float), rows,
                                      (uint64_t)mem[i].n * V * sizeof(float))) {
                 for (int j = 0; j < count; j++) ds4_session_invalidate(items[j].session);
                 if (err && errlen) snprintf(err, errlen, "metal speculative batch: logits read failed");
                 return 1;
             }
+#ifdef DS4_ANE_BENCH
+            }
+#endif
             token_vec_push(&s->checkpoint, mem[i].tokens[0]);
             committed[i] = 1u;
             if (mem[i].n == 2u) {
                 s->qwen4_spec_cycles++;
-                const float *target = session_sampling_logits(s, rows, mem[i].tokens, 1);
-                const bool accept = sample_argmax(target, V) == mem[i].tokens[1] || qwen4_spec_force_accept();
+                bool accept;
+#ifdef DS4_ANE_BENCH
+                if (bench_reduce) accept=bench_ids[mem[i].row0]==mem[i].tokens[1];
+                else
+#endif
+                {
+                    const float *target = session_sampling_logits(s, rows, mem[i].tokens, 1);
+                    accept = sample_argmax(target, V) == mem[i].tokens[1] || qwen4_spec_force_accept();
+                }
                 qwen4_spec_note_first_draft(s, accept);
                 n_draft++;
                 n_acc += accept;
                 if (accept) {
                     token_vec_push(&s->checkpoint, mem[i].tokens[1]);
-                    memcpy(s->logits, rows + V, (size_t)V * sizeof(float));
+                    if (rows) memcpy(s->logits, rows + V, (size_t)V * sizeof(float));
                     g->pos = pos0[i] + 2u;
                     s->qwen4_spec_accepted++;
                     committed[i] = 2u;
@@ -89916,14 +89944,14 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
                         if (err && errlen) snprintf(err, errlen, "Qwen3.8 mtp: rejection restore failed");
                         return 1;
                     }
-                    memcpy(s->logits, rows, (size_t)V * sizeof(float));
+                    if (rows) memcpy(s->logits, rows, (size_t)V * sizeof(float));
                 }
                 if (qwen4_spec_trace()) {
                     fprintf(stderr, "ds4: spec batch pos %u token %d draft %d %s\n", pos0[i], mem[i].tokens[0],
                             mem[i].tokens[1], accept ? "accept" : "reject");
                 }
             } else {
-                memcpy(s->logits, rows, (size_t)V * sizeof(float));
+                if (rows) memcpy(s->logits, rows, (size_t)V * sizeof(float));
                 g->pos = pos0[i] + 1u;
             }
             g->mtp_tail_pos = g->pos - 1u;
@@ -89933,11 +89961,20 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
             s->checkpoint_valid = true;
             s->mtp_draft_valid = false;
             s->qwen4_rewound = false;
+#ifdef DS4_ANE_BENCH
+            if (bench_reduce) {
+                parents[i]=bench_parent[bench_cohort][i]=bench_ids[mem[i].row0+committed[i]-1];
+                bench_seen[bench_cohort]=1;
+            } else
+#endif
             parents[i] = sample_argmax(s->logits, V);
             n_accepted[i] = (int)committed[i];
             accepted[i][0] = mem[i].tokens[0];
             accepted[i][1] = committed[i] == 2u ? mem[i].tokens[1] : -1;
         }
+#ifdef DS4_ANE_BENCH
+        bench_reduce_s+=now_sec()-verify_end[bench_cohort];
+#endif
         if (n_draft) {
             e->qwen4_batch_p = qwen4_ema(e->qwen4_batch_p, (float)n_acc / (float)n_draft, e->qwen4_batch_spec_cycles);
             e->qwen4_batch_spec_cycles++;

@@ -41,9 +41,17 @@ func fill(_ x: inout NDArray, _ data: [Float16], _ width: Int, _ offset: Int) {
 }
 var kv0 = NDArray(shape: [16, 192, 1024], scalarType: .float16, strides: [192 * 1024, 1024, 1])
 var kv1 = NDArray(shape: [16, 192, 1024], scalarType: .float16, strides: [192 * 1024, 1024, 1])
+let skip = ProcessInfo.processInfo.environment["DS4_SKIP_BANKS"] != nil
+let stats = ProcessInfo.processInfo.environment["DS4_BANK_STATS"] != nil
+var activeBanks = 0
+var measured = 0
+var bankTime = 0.0
+var prefixTime = 0.0
+var outputTime = 0.0
 let input = FileHandle.standardInput
 let output = FileHandle.standardOutput
 @MainActor func infer(_ slot: Int, _ cache: inout NDArray) async throws -> [Int32] {
+  let start = now()
   let base = map.advanced(by: slot * slotBytes)
   let meta = base.assumingMemoryBound(to: Int32.self)
   let src = base.advanced(by: 4096).assumingMemoryBound(to: Float.self)
@@ -101,10 +109,24 @@ let output = FileHandle.standardOutput
   var residual = array(16, 8196)
   fill(&z, r, 12548, 0)
   fill(&residual, r, 12548, 4352)
-  for f in functions.dropFirst(5) {
+  let middle = now()
+  let record = stats && meta[0] >= 130
+  var active: UInt16 = 0
+  if skip || record {
+    // A masked bank contributes exactly zero for all live rows.
+    for i in 0..<batch {
+      let b = i * 12548 + 2048
+      for expert in 0..<256 where r[b + expert] != 0 {
+        active |= UInt16(1) << (expert / 16)
+      }
+    }
+  }
+  for (bank, f) in functions.dropFirst(5).enumerated() {
+    if skip && active & (UInt16(1) << bank) == 0 { continue }
     var result = try await f.run(inputs: ["x": z])
     z = result.remove(result.names.first!)!.ndArray!
   }
+  let endBanks = now()
   var post = try await functions[3].run(inputs: ["x": residual, "z": z])
   let h = post.remove(post.names.first!)!.ndArray!
   var result = try await functions[4].run(inputs: ["x": h])
@@ -131,6 +153,13 @@ let output = FileHandle.standardOutput
       }
     }
   }
+  if record {
+    measured += 1
+    activeBanks += active.nonzeroBitCount
+    prefixTime += middle - start
+    bankTime += endBanks - middle
+    outputTime += now() - endBanks
+  }
   return ids
 }
 func now() -> Double {
@@ -146,4 +175,13 @@ while let d = try input.read(upToCount: 1), !d.isEmpty {
   let times = [start, now()]
   try ids.withUnsafeBytes { try output.write(contentsOf: $0) }
   try times.withUnsafeBytes { try output.write(contentsOf: $0) }
+}
+
+if stats {
+  let totals: [String: Double] = [
+    "calls": Double(measured), "active_banks": Double(activeBanks), "prefix_s": prefixTime,
+    "banks_s": bankTime, "output_s": outputTime, "skip": skip ? 1 : 0,
+  ]
+  let json = try JSONSerialization.data(withJSONObject: totals, options: [.sortedKeys])
+  FileHandle.standardError.write(Data("worker_stats ".utf8) + json + Data([10]))
 }
