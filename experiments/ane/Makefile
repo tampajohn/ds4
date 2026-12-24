@@ -13,3 +13,15 @@ ane-bench: $(ANE_DIR)/cache
 $(ANE_DIR)/cache: experiments/ane/cache.c ds4.h $(CORE_OBJS)
 	mkdir -p $(ANE_DIR)
 	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)
+ane-bench: $(ANE_DIR)/vision-input tests/test_qwen4_vision
+$(ANE_DIR)/vision-input: experiments/ane/vision_input.c ds4_image.o
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $^ $(METAL_LDLIBS)
+ane-bench: $(ANE_DIR)/tower
+$(ANE_DIR)/tower: experiments/ane/tower.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O $< -o $@
+ane-bench: $(ANE_DIR)/mixed
+$(ANE_DIR)/mixed: experiments/ane/mixed.c ds4.h $(CORE_OBJS)
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)

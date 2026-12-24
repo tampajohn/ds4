@@ -31,3 +31,38 @@ Use --width 4, 8 or 16 for C=8, 16 or 32 across two cohorts. Use --groups 1 to r
 - [Upstream issue 172](https://github.com/antirez/ds4/issues/172) proposed an ANE experiment.
 - [MiMo pilot](https://github.com/antirez/ds4/pull/1208) reported expert feasibility, with [individual measurements](https://github.com/mvid/ds4/blob/c3844ee4f9bb562504bc96aa4bb5a64eb5e47448/speed-bench/mimo-cache/experiments-20261011/ane/pilot.json).
 - [ANEMLL's DeepSeek fork](https://github.com/Anemll/ds4-ssd/blob/main-alpha/docs/ANE_KERNELS.md) implements routed MLP prefill. Its [M5 Max profile](https://github.com/Anemll/ds4-ssd/blob/main-alpha/ds4_profile.json#L17) describes synchronization costs. These are different models and workloads.
+- Outside DS4, [Linux ANE Qwen4 work](https://joshuawarren.com/blog/m5-m6-linux-ane-hybrid-draft/) covers [MTP projections](https://github.com/joshuaswarren/omarchy-ane/pull/636) and [returning hidden states](https://github.com/joshuaswarren/omarchy-ane/pull/639).
+
+## Additional probes
+
+See [measurements and limitations](RESULTS.md). Run from the root after the build and exports above. Use a fresh output directory for conversion. The fixed GGUF offsets only apply to the specified bundle. Use the Python environment with gguf for assets.py, coreai-torch for tower.py and MLX for probes.py.
+
+```sh
+a=../ane-ds4
+p=experiments/ane
+img=tests/vision-fixtures/glm53/earth.jpg
+python3 "$p/assets.py" ds4flash.gguf "$a"
+"$a/vision-input" "$img" "$a/patches.bin"
+tests/test_qwen4_vision ds4flash.gguf "$img" "$a/reference.bin" 64 65
+for mode in base i8 explicit; do
+  dir="$a"
+  flags=""
+  if test "$mode" != base; then
+    dir="$a/$mode"
+    mkdir -p "$dir"
+    for x in patches.bin reference.bin tower vision.gguf vision.json ple.bf16; do
+      ln -s "../$x" "$dir/$x"
+    done
+    flags="--int8"
+    if test "$mode" = explicit; then flags="--int8 --explicit"; fi
+  fi
+  python3 "$p/tower.py" "$dir" $flags
+  python3 "$p/probes.py" "$dir" >"$dir/checked.log"
+done
+# Run in isolation with macmon installed.
+python3 "$p/power.py" "$a" >"$a/power2.jsonl"
+sh "$p/measure.sh"
+python3 "$p/report.py" "$a" >"$a/summary.json"
+```
+
+Use a POSIX shell for this block. The scripts run a local benchmark only. They do not change serving defaults or require client changes.
