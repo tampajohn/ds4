@@ -62822,6 +62822,9 @@ static bool qwen4_moe_profile_boundary(bool enabled, double *last, double *elaps
     return glm_graph_begin_commands_if_needed();
 }
 
+#ifdef DS4_ANE_BENCH
+#include "experiments/ane/gdn.h"
+#endif
 static bool qwen4_graph_moe_impl(ds4_qwen4_gpu_graph *g, const ds4_model *m, const ds4_layer_weights *l,
                                 uint32_t il, uint32_t T, bool last_only) {
 #ifndef DS4_HAS_QWEN4_METAL
@@ -62940,6 +62943,10 @@ static bool qwen4_graph_moe_impl(ds4_qwen4_gpu_graph *g, const ds4_model *m, con
     }
 #endif
     if (mm) {
+        bool external_shared = false;
+#ifdef DS4_ANE_BENCH
+        external_shared = shared_pending && gate.mode == 2;
+#endif
         if (ok) {
             ok = ds4_gpu_qwen4_moe_build_lists_tensor(g->moe_lists, g->moe_counts, g->selected, T, DS4_N_EXPERT_USED,
                                                       DS4_N_EXPERT, g->cap_tokens) &&
@@ -62948,7 +62955,8 @@ static bool qwen4_graph_moe_impl(ds4_qwen4_gpu_graph *g, const ds4_model *m, con
                                                  l->ffn_gate_exps->abs_offset, l->ffn_up_exps->abs_offset,
                                                  l->ffn_gate_exps->type, DS4_N_EXPERT, T, DS4_N_EXPERT_USED,
                                                  DS4_N_EXPERT_USED, DS4_N_EMBD, DS4_N_FF_EXP, g->cap_tokens) &&
-                 qwen4_moe_profile_boundary(profile, &last, &elapsed[2]) &&
+                 qwen4_moe_profile_boundary(profile, &last, &elapsed[2]);
+            if (ok && !external_shared) ok =
                  qwen4_gemv(g->sh_gate, m, l->ffn_gate_shexp, g->mixed, T) &&
                  qwen4_gemv(g->sh_up, m, l->ffn_up_shexp, g->mixed, T) &&
                  ds4_gpu_swiglu_tensor(g->sh_mid, g->sh_gate, g->sh_up, T * DS4_N_FF_EXP, 0.0f, 1.0f) &&
@@ -62959,10 +62967,14 @@ static bool qwen4_graph_moe_impl(ds4_qwen4_gpu_graph *g, const ds4_model *m, con
                                                   l->ffn_down_exps->abs_offset, l->ffn_down_exps->type, DS4_N_EXPERT, T,
                                                   DS4_N_EXPERT_USED, DS4_N_EXPERT_USED, DS4_N_FF_EXP, DS4_N_EMBD,
                                                   g->cap_tokens) &&
-                 qwen4_moe_profile_boundary(profile, &last, &elapsed[4]) &&
+                 qwen4_moe_profile_boundary(profile, &last, &elapsed[4]);
+            if (ok && !external_shared) ok =
                  qwen4_gemv(g->sh_out, m, l->ffn_down_shexp, g->sh_mid, T) &&
                  qwen4_moe_profile_boundary(profile, &last, &elapsed[5]);
         }
+#ifdef DS4_ANE_BENCH
+        if (ok && shared_pending) ok = gate_end(g, T);
+#endif
         if (ok) {
             ok = ds4_gpu_qwen4_moe_reduce_tensor(g->blk, g->part, g->weights, g->sh_gate_logit, g->sh_out, g->R, g->inj,
                                                  T, DS4_N_EXPERT_USED, DS4_N_EXPERT_USED, DS4_N_EMBD, DS4_N_HC) != 0 &&
@@ -88695,8 +88707,15 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
             /* projections over every row; the convolution and the scan walk
              * each session's one or two rows against its own state through
              * the row table, snapshotting after the first as the verify does */
-            ok = qwen4_gemv(g->qkv, m, l->lin_qkv, g->mixed, T) &&
-                 qwen4_gemv(g->z, m, l->lin_gate, g->mixed, T) &&
+            bool external_gate = false;
+#ifdef DS4_ANE_BENCH
+            if (mem[0].suffix && gate.mode && !shared_expert) {
+                ok = gate_begin(g, il, T);
+                external_gate = gate.mode == 2;
+            }
+#endif
+            ok = ok && qwen4_gemv(g->qkv, m, l->lin_qkv, g->mixed, T) &&
+                 (external_gate || qwen4_gemv(g->z, m, l->lin_gate, g->mixed, T)) &&
                  qwen4_gemv(g->ga, m, l->lin_alpha, g->mixed, T) &&
                  qwen4_gemv(g->gb, m, l->lin_beta, g->mixed, T);
 #ifdef DS4_ANE_BENCH
@@ -88715,6 +88734,7 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                             r->gb, mem[i].n, DS4_N_LIN_K_HEAD, DS4_N_LIN_V_HEAD, DS4_N_LIN_HEAD_DIM,
                             NULL, 0u, NULL, 1u);
                 }
+                if (ok && gate.mode && !shared_expert) ok = gate_end(g, T);
                 if (ok) ok = ds4_gpu_qwen4_gdn_out_tensor(g->lin_o, g->z, m->map, m->size,
                         l->lin_norm->abs_offset, T, DS4_N_LIN_V_HEAD, DS4_N_LIN_HEAD_DIM, DS4_RMS_EPS) &&
                         qwen4_gemv(g->blk, m, l->lin_out, g->lin_o, T);
@@ -88795,6 +88815,10 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                 ok = r->inj && qwen4_graph_moe(r, m, l, il, mem[i].n);
                 ds4_gpu_tensor_free(r->inj);
             }
+        } else if (ok && mem[0].suffix && gate.mode && shared_expert) {
+            shared_pending = true;
+            ok = gate_begin(g, il, T) && qwen4_graph_moe(g, m, l, il, T);
+            shared_pending = false;
         } else
 #endif
         if (ok) ok = qwen4_graph_moe(g, m, l, il, T);

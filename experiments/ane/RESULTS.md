@@ -347,3 +347,7 @@ In [separate macmon samples](ple-power.json), the ANE averaged about 0.001 W in 
 The [same-process control](ple-match.json) alternated order across ten measured pairs after one warmup pair. Both paths started from the same restored 8K snapshot, advanced eight incumbent sessions by one token and admitted eight 128-token suffixes. All 80 arrival argmax choices matched. GPU-only was faster in eight pairs. The median wall times were 1,078.6 ms on GPU alone and 1,100.4 ms with the corrected worker. The median paired penalty was 21.8 ms. Total measured time rose 2.3%.
 
 Keep the worker opt-in. The experiment demonstrates offloading actual suffix products and overlapping worker time with decode. It provides no reproducible throughput advantage for this placement. The next candidate should account for more of the admission interval and preserve target arithmetic. Profile the remaining packed Metal prefill before moving another projection.
+
+## Packed prefill operation profile and independent branch offload
+
+The [operation breakdown, paired controls and repair results](BRANCHES.md) cover 8K and 32K prefixes, all 30 Gated DeltaNet gate projections and all 40 shared experts. The shared expert improved 8K admission time by 5.1% at width eight relative to Metal with the same command boundaries. Its end-to-end rate changed by less than 1.3% at each tested concurrency. Both offload paths changed some greedy continuations and remain opt-in.

@@ -89,6 +89,8 @@ static void validate(ds4_session_snapshot *ss, ds4_tokens *src, int c) {
     fflush(stdout);
 }
 #include "dispatch.h"
+#include "pack_profile.h"
+#include "gdn_match.h"
 int main(int argc, char **argv) {
     (void)bench_collect;
     (void)seed_collect;
@@ -122,7 +124,11 @@ int main(int argc, char **argv) {
         fail("snapshot");
     ds4_session_free(s);
     src.v += prefix;
-    if (getenv("DS4_PACE_RAM")) {
+    if (getenv("DS4_GDN_MATCH")) {
+        match_gates(&ss, &src, prefix);
+    } else if (getenv("DS4_PACK_PROFILE")) {
+        pack_profile(&ss, &src, prefix);
+    } else if (getenv("DS4_PACE_RAM")) {
         // Hold residency fixed and bracket paced admission with paired runs.
         int ref[32][16] = {0};
         const int order[] = {0, 1, 5, 5, 1, 0};

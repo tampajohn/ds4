@@ -1,0 +1,436 @@
+{
+  "gdn": {
+    "seconds": 0.997187,
+    "encoder_count": 6700,
+    "removed": 30,
+    "samples": [
+      {
+        "metal_ns": 6040957,
+        "worker_ns": 22112000,
+        "both_ns": 6040957,
+        "offset_ns": -670834
+      },
+      {
+        "metal_ns": 5562082,
+        "worker_ns": 6415000,
+        "both_ns": 5562082,
+        "offset_ns": -763583
+      },
+      {
+        "metal_ns": 5019874,
+        "worker_ns": 6558000,
+        "both_ns": 5019874,
+        "offset_ns": -256250
+      },
+      {
+        "metal_ns": 4740126,
+        "worker_ns": 6450000,
+        "both_ns": 4740126,
+        "offset_ns": -277750
+      },
+      {
+        "metal_ns": 4937914,
+        "worker_ns": 6588000,
+        "both_ns": 4937914,
+        "offset_ns": -403500
+      },
+      {
+        "metal_ns": 5403832,
+        "worker_ns": 6531000,
+        "both_ns": 5403832,
+        "offset_ns": -293959
+      },
+      {
+        "metal_ns": 6094790,
+        "worker_ns": 6716000,
+        "both_ns": 6094790,
+        "offset_ns": -264416
+      },
+      {
+        "metal_ns": 4946252,
+        "worker_ns": 6574000,
+        "both_ns": 4946252,
+        "offset_ns": -310750
+      },
+      {
+        "metal_ns": 5657501,
+        "worker_ns": 6296000,
+        "both_ns": 3541540,
+        "offset_ns": -2751792
+      },
+      {
+        "metal_ns": 5064543,
+        "worker_ns": 6160000,
+        "both_ns": 5064543,
+        "offset_ns": -283250
+      },
+      {
+        "metal_ns": 6409502,
+        "worker_ns": 6169000,
+        "both_ns": 5907460,
+        "offset_ns": -256459
+      },
+      {
+        "metal_ns": 6004585,
+        "worker_ns": 6179000,
+        "both_ns": 5955502,
+        "offset_ns": -218750
+      },
+      {
+        "metal_ns": 5430585,
+        "worker_ns": 6282000,
+        "both_ns": 5430585,
+        "offset_ns": -268083
+      },
+      {
+        "metal_ns": 5884043,
+        "worker_ns": 6145000,
+        "both_ns": 5879459,
+        "offset_ns": -248000
+      },
+      {
+        "metal_ns": 5310873,
+        "worker_ns": 6181000,
+        "both_ns": 5310873,
+        "offset_ns": -266209
+      },
+      {
+        "metal_ns": 5373335,
+        "worker_ns": 6268000,
+        "both_ns": 5373335,
+        "offset_ns": -262958
+      },
+      {
+        "metal_ns": 5419458,
+        "worker_ns": 6363000,
+        "both_ns": 5419458,
+        "offset_ns": -301917
+      },
+      {
+        "metal_ns": 7112625,
+        "worker_ns": 6401000,
+        "both_ns": 6119583,
+        "offset_ns": -276542
+      },
+      {
+        "metal_ns": 5925792,
+        "worker_ns": 6432000,
+        "both_ns": 5925792,
+        "offset_ns": -251000
+      },
+      {
+        "metal_ns": 5977790,
+        "worker_ns": 6256000,
+        "both_ns": 5977790,
+        "offset_ns": -250875
+      },
+      {
+        "metal_ns": 6280209,
+        "worker_ns": 6170000,
+        "both_ns": 5916125,
+        "offset_ns": -235500
+      },
+      {
+        "metal_ns": 7030416,
+        "worker_ns": 6447000,
+        "both_ns": 6144041,
+        "offset_ns": -297875
+      },
+      {
+        "metal_ns": 7053542,
+        "worker_ns": 6154000,
+        "both_ns": 5903000,
+        "offset_ns": -245750
+      },
+      {
+        "metal_ns": 6249750,
+        "worker_ns": 6134000,
+        "both_ns": 5869750,
+        "offset_ns": -259083
+      },
+      {
+        "metal_ns": 5625792,
+        "worker_ns": 6253000,
+        "both_ns": 5625792,
+        "offset_ns": -278750
+      },
+      {
+        "metal_ns": 7052083,
+        "worker_ns": 6208000,
+        "both_ns": 5960625,
+        "offset_ns": -241958
+      },
+      {
+        "metal_ns": 5680833,
+        "worker_ns": 6097000,
+        "both_ns": 5680833,
+        "offset_ns": -250458
+      },
+      {
+        "metal_ns": 6123461,
+        "worker_ns": 6519000,
+        "both_ns": 6123461,
+        "offset_ns": -293792
+      },
+      {
+        "metal_ns": 6412875,
+        "worker_ns": 6406000,
+        "both_ns": 6044834,
+        "offset_ns": -343250
+      },
+      {
+        "metal_ns": 5797501,
+        "worker_ns": 6336000,
+        "both_ns": 5797501,
+        "offset_ns": -273458
+      }
+    ]
+  },
+  "shared": {
+    "seconds": 1.046026,
+    "encoder_count": 5370,
+    "removed": 1360,
+    "samples": [
+      {
+        "metal_ns": 3550125,
+        "worker_ns": 6320000,
+        "both_ns": 3550125,
+        "offset_ns": -669500
+      },
+      {
+        "metal_ns": 3540955,
+        "worker_ns": 4497000,
+        "both_ns": 3540955,
+        "offset_ns": -314667
+      },
+      {
+        "metal_ns": 4872748,
+        "worker_ns": 4859000,
+        "both_ns": 4448498,
+        "offset_ns": -407917
+      },
+      {
+        "metal_ns": 3386790,
+        "worker_ns": 5296000,
+        "both_ns": 3386790,
+        "offset_ns": -326625
+      },
+      {
+        "metal_ns": 4678377,
+        "worker_ns": 5340000,
+        "both_ns": 4678377,
+        "offset_ns": -276542
+      },
+      {
+        "metal_ns": 4718874,
+        "worker_ns": 4435000,
+        "both_ns": 4118457,
+        "offset_ns": -313959
+      },
+      {
+        "metal_ns": 3459084,
+        "worker_ns": 4129000,
+        "both_ns": 3459084,
+        "offset_ns": -294625
+      },
+      {
+        "metal_ns": 4861208,
+        "worker_ns": 4151000,
+        "both_ns": 3874750,
+        "offset_ns": -273791
+      },
+      {
+        "metal_ns": 4836001,
+        "worker_ns": 4064000,
+        "both_ns": 3811334,
+        "offset_ns": -250333
+      },
+      {
+        "metal_ns": 3504667,
+        "worker_ns": 3383000,
+        "both_ns": 3175417,
+        "offset_ns": -204917
+      },
+      {
+        "metal_ns": 4626832,
+        "worker_ns": 3976000,
+        "both_ns": 3688791,
+        "offset_ns": -284875
+      },
+      {
+        "metal_ns": 3617875,
+        "worker_ns": 4172000,
+        "both_ns": 3617875,
+        "offset_ns": -241833
+      },
+      {
+        "metal_ns": 3643457,
+        "worker_ns": 4668000,
+        "both_ns": 3643457,
+        "offset_ns": -246542
+      },
+      {
+        "metal_ns": 5067958,
+        "worker_ns": 3672000,
+        "both_ns": 3437792,
+        "offset_ns": -231625
+      },
+      {
+        "metal_ns": 4099414,
+        "worker_ns": 3409000,
+        "both_ns": 3202372,
+        "offset_ns": -204000
+      },
+      {
+        "metal_ns": 5164124,
+        "worker_ns": 3587000,
+        "both_ns": 3279332,
+        "offset_ns": -305084
+      },
+      {
+        "metal_ns": 3936166,
+        "worker_ns": 3916000,
+        "both_ns": 3584333,
+        "offset_ns": -329083
+      },
+      {
+        "metal_ns": 4353040,
+        "worker_ns": 3617000,
+        "both_ns": 3323957,
+        "offset_ns": -280417
+      },
+      {
+        "metal_ns": 3998085,
+        "worker_ns": 3832000,
+        "both_ns": 3496293,
+        "offset_ns": -333125
+      },
+      {
+        "metal_ns": 3941793,
+        "worker_ns": 3876000,
+        "both_ns": 3565252,
+        "offset_ns": -308291
+      },
+      {
+        "metal_ns": 4723875,
+        "worker_ns": 4452000,
+        "both_ns": 3990000,
+        "offset_ns": -448375
+      },
+      {
+        "metal_ns": 4131000,
+        "worker_ns": 4132000,
+        "both_ns": 3737834,
+        "offset_ns": -391666
+      },
+      {
+        "metal_ns": 5634877,
+        "worker_ns": 4647000,
+        "both_ns": 4255169,
+        "offset_ns": -389208
+      },
+      {
+        "metal_ns": 6075833,
+        "worker_ns": 3961000,
+        "both_ns": 3489542,
+        "offset_ns": -468916
+      },
+      {
+        "metal_ns": 4329165,
+        "worker_ns": 4159000,
+        "both_ns": 3816415,
+        "offset_ns": -339834
+      },
+      {
+        "metal_ns": 4896753,
+        "worker_ns": 4059000,
+        "both_ns": 3723670,
+        "offset_ns": -321667
+      },
+      {
+        "metal_ns": 4489376,
+        "worker_ns": 4171000,
+        "both_ns": 3870334,
+        "offset_ns": -298000
+      },
+      {
+        "metal_ns": 5685083,
+        "worker_ns": 4056000,
+        "both_ns": 3712458,
+        "offset_ns": -340959
+      },
+      {
+        "metal_ns": 5232248,
+        "worker_ns": 3933000,
+        "both_ns": 3639623,
+        "offset_ns": -279292
+      },
+      {
+        "metal_ns": 4581666,
+        "worker_ns": 4082000,
+        "both_ns": 3889416,
+        "offset_ns": -190000
+      },
+      {
+        "metal_ns": 7767585,
+        "worker_ns": 3902000,
+        "both_ns": 3627418,
+        "offset_ns": -271875
+      },
+      {
+        "metal_ns": 4609124,
+        "worker_ns": 3860000,
+        "both_ns": 3526541,
+        "offset_ns": -330791
+      },
+      {
+        "metal_ns": 6086460,
+        "worker_ns": 5037000,
+        "both_ns": 4603168,
+        "offset_ns": -430958
+      },
+      {
+        "metal_ns": 4872789,
+        "worker_ns": 4168000,
+        "both_ns": 3854331,
+        "offset_ns": -311083
+      },
+      {
+        "metal_ns": 5355542,
+        "worker_ns": 4210000,
+        "both_ns": 3916209,
+        "offset_ns": -291000
+      },
+      {
+        "metal_ns": 7071332,
+        "worker_ns": 4227000,
+        "both_ns": 3889707,
+        "offset_ns": -324083
+      },
+      {
+        "metal_ns": 5500753,
+        "worker_ns": 4246000,
+        "both_ns": 3914794,
+        "offset_ns": -315167
+      },
+      {
+        "metal_ns": 4733417,
+        "worker_ns": 4117000,
+        "both_ns": 3804459,
+        "offset_ns": -309917
+      },
+      {
+        "metal_ns": 5480747,
+        "worker_ns": 4077000,
+        "both_ns": 3806997,
+        "offset_ns": -255792
+      },
+      {
+        "metal_ns": 5593792,
+        "worker_ns": 3870000,
+        "both_ns": 3528209,
+        "offset_ns": -328541
+      }
+    ]
+  }
+}

@@ -139,6 +139,11 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     double trace[32 * 3 * (10 + 24)][2];
     ple_pack *p = xcalloc(1, sizeof(*p));
     ple_open(p);
+    if (getenv("DS4_GDN_SOCKET")) {
+        if (!plain || p->shared) fail("GDN configuration");
+        gate_open();
+        gate.mode=2;
+    }
     bool reserve = getenv("DS4_PLE_EXPERIMENT") && !getenv("DS4_PLE_SERIAL");
     if (reserve && !getenv("DS4_FLOW_BULK"))
         fail("reservation requires fixed cap");
@@ -306,6 +311,14 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     if (p->n || (p->shared && bench_ple_used != count * 6u * 128u))
         fail("PLE coverage");
     printf("{");
+    if (gate.mode) {
+        if (gate.rows != count * 6u * 128u * (shared_expert ? 40u : 30u))
+            fail("GDN coverage");
+        printf("\"gdn\":{");
+        gate_stats();
+        printf("},");
+        munmap(gate.shared, 24u << 20);
+    }
     ple_print(p);
     if (p->shared)
         munmap(p->shared, 48u << 20);
