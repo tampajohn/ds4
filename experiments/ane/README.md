@@ -180,3 +180,35 @@ The first argument is half the concurrency. The next argument gives the shared p
 Plain uses ordinary Metal decoding. Metal uses native speculative decoding and native draft preparation for the new chunks. ANE uses the corrected Core AI worker with a fresh 128-row draft history at every turn and absolute rotary positions. The original long prefix has no populated draft history. Metal can retain draft rows across turns. Both speculative modes verify with the full Metal target and GPU argmax. The comparison includes these history differences.
 
 A turn ends at the first round where all sessions emitted a newline, or after 10 rounds for file requests and 24 for expressions. One round generates one or two tokens per stream. Extra tokens after the first newline count toward aggregate throughput and remain in session history. Output scoring ignores those extra lines. The workload uses synchronized groups with serial suffix admission. It measures short tool interactions with long resident state. Its eight parameterized arithmetic templates do not require retrieval from the prefix.
+
+## Packed suffixes, continuous admission and session residency
+
+Use the same Qwen4 model, Core AI residual assets and repair fixtures as above. Run from the repository root with the machine on AC power. The sweep runs one inference process at a time. The resident test uses temporary files on the startup disk, about 540 MiB at a time. Keep at least 1 GiB free for these files.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j4 -f "$a/Makefile" all ane-bench test-qwen4-mtp-policy
+python3 "$a/repairs.py" build "$d"
+sh "$a/sweep.sh"
+DS4_PACE_RAM=1 "$d/schedule" ds4flash.gguf ds4.c 8192 > "$d/pacing.jsonl"
+python3 "$a/schedule_report.py" "$d" > "$d/schedule.json"
+```
+
+The changes are experimental. The normal server does not use this scheduler. Three tests isolate different decisions.
+
+* **Packed prefill.** The schedule executable starts with an 8,192-token checkpoint of ds4.c. Session i appends i additional tokens to vary cache positions. Each receives its own 128-token suffix. The reference calls session sync sequentially. The packed path stages one n-gram gather and shares dense projections and MoE operations. Each session runs its own PLE convolution, Gated DeltaNet convolution and scan, and attention against private caches. Only the last row per session reaches the final vocabulary projection. The test compares all target logits, then 32 greedy tokens per session under identical batched decode. The one-session case is a control.
+* **Continuous admission.** DS4_DISPATCH=1 keeps C−4 incumbents decoding for 16 ticks. Pairs of tool returns arrive before ticks 2 and 4, numbered from zero. After admission each returning session participates in the next eight decode batches, then leaves. Incoming suffixes run between decode batches on Metal. A CPU thread can read a checkpoint during an earlier GPU batch. The gap timer includes any intervening prefill. First-token time ends at batch admission when the target logits are available, before sampling or network delivery. The four suspended sessions have separate 16-token histories after the common prefix. Budgeting uses serialized payload size as a proxy for resident cost and applies only to suspended sessions. The staging buffer adds one payload. Session setup, durability writes and staging allocation are outside the main timer. The report also gives throughput charging the measured spill time.
+* **Worker placement.** DS4_PACK=8 packs the incoming chunks on each of the six repair turns. Plain uses ordinary GPU decode. Native Metal prepares the historical draft rows from each packed offset and keeps its own draft history across turns. Core AI prepares draft history from the correct packed row offset and runs a separate draft worker. DS4_ROUTE_MS=100 starts with ordinary GPU decode and enables the worker on the next turn if the last turn averaged at least 100 ms per two-cohort round. This uses wall time as a contention proxy. It keeps the predictor-capable engine resident. The worker mask has one bit per turn, least significant first. Switching occurs at drained boundaries, never halfway through a proposal. This test uses fixed cohorts separately from the continuous admission test.
+
+The five continuous modes use identical return order. Mode 0 keeps all four suspended sessions in memory and syncs each suffix in turn. Mode 1 keeps all four and packs each pair. Modes 2–4 evict the two least recently used sessions, persist the payloads with fsync and use F_NOCACHE reads. After a gap over 85 ms they limit admission to one return for the next tick. Mode 2 reads on demand. Modes 3 and 4 start one read at ticks 0 and 3, choosing the oldest or newest outstanding spilled session respectively. This fixture generates two hits or one miss followed by a hit. A miss triggers a demand read of the correct file. The restored token suffix is checked before use. The fixture tests the cost of a prediction and supplies no estimate of real-world prediction accuracy.
+
+The additional C=32 RAM control repeats mode 0, mode 1 and mode 5 in forward and reverse order. Mode 5 uses the same 85 ms rule as modes 2–4 while keeping all state in memory. Run `python3 experiments/ane/test_schedule.py` to check the committed measurements. The report generator verifies new runs and fails on token mismatches or failed repairs.
+
+To isolate numerical drift, run these optional controls separately. They use the same script inputs as the packed test. DS4_PACK_RAW enables the original shape-dependent reduction order. DS4_SPLIT_MOE additionally separates expert execution per session. Disabling dense split-K on both paths changes the reference arithmetic.
+
+```sh
+DS4_PACK_RAW=1 "$d/schedule" ds4flash.gguf ds4.c 8192
+DS4_PACK_RAW=1 DS4_SPLIT_MOE=1 "$d/schedule" ds4flash.gguf ds4.c 8192
+DS4_PACK_RAW=1 DS4_QWEN4_NO_DENSE_MM_KSPLIT=1 "$d/schedule" ds4flash.gguf ds4.c 8192
+```

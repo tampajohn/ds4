@@ -172,3 +172,69 @@ At C=32 the Core AI pipeline took 54.11 seconds, including 45.00 seconds admitti
 A 10% cut in the 45 seconds spent admitting chunks would save 4.5 seconds, twice the observed 2.26-second decode saving over plain Metal. This is a sensitivity calculation. The next optimization to test is batching independent 128-token suffixes while keeping each session's recurrent state, attention positions and cache writes separate. Start with shared dense projections and per-session sequence operations. Keep the full target verifier on Metal. Check per-session logits and greedy continuations against sequential admission before measuring throughput.
 
 One run per configuration on AC power. Order at C=8 was Core AI, Metal, plain. C=16 used plain, Metal, Core AI. C=32 used Metal, Core AI, plain. The longer C=8 comparison used Metal followed by Core AI. Run order, background work and power state can affect small differences. No evidence here establishes a consistent advantage over native Metal drafting.
+
+## Packed suffixes and continuous scheduling
+
+[Reproduction instructions](README.md#packed-suffixes-continuous-admission-and-session-residency), [numerical controls](pack-controls.json) and [per-run measurements](schedule.json). The target remains Qwen4 on Metal. All these measurements use an 8,192-token base prefix on AC power.
+
+### Preserving the sequential computation
+
+The first packed implementation selected a different Metal split-K reduction order on narrow dense products. At eight sessions the worst relative logit L2 error reached 13.16% and 228 of 256 greedy continuation tokens matched. Running the experts separately still produced 13.48% error. Disabling split-K on both sides lowered it below 0.000001 and restored all 256 matches.
+
+The final experiment keeps the ordinary sequential reference unchanged. At 128 input rows, Metal dispatches four groups along the token dimension and needs 32 output tiles to fill its target of 128 groups. Products up through 992 outputs have at most 31 tiles, so we run these products in 128-row views to preserve the reduction order. Wider products still share work. This is specific to the current Metal kernel and suffix size.
+
+| Sessions per pack | Serial / packed ms, first | Serial / packed ms, repeat | Matching tokens per pass |
+|---:|---:|---:|---:|
+| 1 | 284 / 178 | 213 / 173 | 32/32 |
+| 2 | 395 / 503 | 391 / 475 | 64/64 |
+| 4 | 1,080 / 689 | 931 / 635 | 128/128 |
+| 8 | 2,097 / 1,259 | 1,858 / 1,101 | 256/256 |
+
+The maximum relative logit L2 error was 3.78 × 10⁻⁷ in both passes. All 480 tokens matched per pass. Eight suffixes reduced admission time by 40–41%. Two cost more than independent calls in both passes. The reference always ran first. The width-one case shows meaningful path and warmup differences even without batching. Avoid interpreting the entire difference as an effect of shared matrix work.
+
+### Four tool returns during ongoing generation
+
+Each cell gives elapsed time / longest incumbent gap in milliseconds. The last three modes evicted two suspended sessions to storage. They admitted one request per tick when the previous gap exceeded 85 ms. Otherwise they admitted both together.
+
+| Peak sessions | Serial, RAM | Paired, RAM | Demand | Two predicted hits | Miss then hit |
+|---:|---:|---:|---:|---:|---:|
+| 8 | 1747 / 491 | 1730 / 489 | 1653 / 473 | 1605 / 446 | 1732 / 484 |
+| 16 | 2327 / 572 | 2078 / 483 | 2092 / 468 | 2215 / 522 | 2225 / 499 |
+| 32 | 2737 / 555 | 2909 / 593 | 2950 / 382 | 2839 / 352 | 3114 / 392 |
+
+All four alternatives matched the serial output across 800 token positions each. At C=32 the adaptive modes admitted one request at a time. Two correct predictions reduced exposed read wait from 67.7 to 0.037 ms total. Loading the sessions still took 43.5 ms. The longest incumbent gap fell 37% against serial RAM, but elapsed time increased 3.7% before counting 59.6 ms of spill writes. The worst returning request waited 571 ms for logits. Reducing incumbent stalls can push latency onto waiting requests.
+
+The two cold payloads totaled 565,388,096 bytes. The staging buffer uses half that size. These are payload sizes, with no RSS claim. Keep active state in memory when possible. Read ahead on credible return signals under pressure. A hit did not consistently improve total time at C=16. Each mode ran once per concurrency in table order with synthetic arrivals.
+
+### Isolating admission pacing at C=32
+
+A separate run kept every session resident. The order was serial, paired, paced, paced, paired, serial. Each row averages two runs. The paced policy chose a single return per tick throughout both runs. Every comparison matched the reference 480-token sequence.
+
+| Admission | Elapsed ms | Largest incumbent gap ms | Slowest return to logits ms |
+|---|---:|---:|---:|
+| Serial | 2814 | 585 | 454 |
+| Paired | 2677 | 511 | 383 |
+| Paced | 2649 | 330 | 536 |
+
+Pacing reduced the mean of the worst incumbent gaps by 44% versus serial and 35% versus paired. The slowest returning session waited 153 ms longer than with pairs. Prefer pacing when keeping existing streams responsive matters more than immediately admitting the second arrival. These measurements isolate the scheduling choice from storage traffic.
+
+### Packed repair workload and draft placement
+
+The same tasks and warm timing boundaries as the three-wave repair test above, with eight suffixes per pack. The routed arm starts on Metal and enables the Core AI draft worker after a turn averaging at least 100 ms per two-cohort round.
+
+| Sessions | Draft policy | Worker turns | Correct / attempted | Repairs/min | Total tok/s | Decode tok/s | Admission s | Decode s |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 | None | 0/6 | 24/24 | 123.4 | 39.1 | 102.0 | 7.20 | 4.47 |
+| 8 | Metal | 0/6 | 24/24 | 121.0 | 40.0 | 115.8 | 7.79 | 4.11 |
+| 8 | Core AI | 6/6 | 24/24 | 119.9 | 39.0 | 106.1 | 7.59 | 4.42 |
+| 8 | Routed | 0/6 | 24/24 | 121.1 | 38.3 | 99.0 | 7.29 | 4.61 |
+| 32 | None | 0/6 | 96/96 | 148.3 | 51.9 | 178.4 | 27.53 | 11.30 |
+| 32 | Metal | 0/6 | 96/96 | 145.4 | 52.6 | 238.5 | 30.88 | 8.74 |
+| 32 | Core AI | 6/6 | 96/96 | 158.5 | 56.0 | 240.4 | 27.87 | 8.47 |
+| 32 | Routed | 5/6 | 96/96 | 163.3 | 57.5 | 242.6 | 26.91 | 8.37 |
+
+The router left the worker idle at C=8. At C=32 the first GPU-only turn averaged 169 ms per round. It enabled the worker for the remaining five turns. All eight trials matched the corresponding packed GPU control on first-line requests and answers. At C=32 the routed run increased correct repairs/min by 10.1% versus packed plain Metal. Charging prefix build and cloning gives 127.9 versus 120.3 repairs/min. The always-on worker gained 6.9% on the warm measure.
+
+At C=32 the routed run saved 1.05 s against the always-on worker, with 0.96 s of the difference coming from admission. This does not establish an advantage from switching itself. The previous turn's duration includes host work and speculative rounds can generate two tokens, so time per round is an imperfect load signal. Each policy ran once. C=8 ran routed, Core AI, plain. C=32 ran plain, Core AI, routed. Both native Metal controls ran last, C=32 then C=8. Native Metal retained draft rows across turns while Core AI refreshed its 128-row draft window at each turn. These tests do not establish independent memory bandwidth. The fixture exercises arithmetic repairs in resident context, with no claim about broader coding quality.
+
+At C=32 the always-on Core AI arm finished 9.0% more correct repairs per minute than native Metal drafting. Admission accounted for 3.01 s of the 3.28 s difference, despite the worker accepting fewer proposals (851 versus 900 of 992). At C=8 plain Metal was fastest. Prefer testing worker placement on loaded systems with substantial prompt traffic.

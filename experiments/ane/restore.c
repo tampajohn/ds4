@@ -17,24 +17,8 @@ static double now(void) {
     clock_gettime(CLOCK_MONOTONIC,&ts);
     return ts.tv_sec+ts.tv_nsec*1e-9;
 }
-typedef struct { FILE *fp; size_t size; } checkpoint;
-typedef struct { checkpoint *source; ds4_session_snapshot buf; double elapsed; } ticket;
-static void *fetch(void *ptr) {
-    ticket *t=ptr;
-    double start=now();
-    size_t n=t->source->size;
-    if (n>t->buf.cap) return t;
-    t->buf.len=0;
-    while (t->buf.len<n) {
-        size_t left=n-t->buf.len;
-        ssize_t r=pread(fileno(t->source->fp),t->buf.ptr+t->buf.len,left>4194304?4194304:left,t->buf.len);
-        if (r<0 && errno==EINTR) continue;
-        if (r<=0) return t;
-        t->buf.len+=(size_t)r;
-    }
-    t->elapsed=now()-start;
-    return NULL;
-}
+#define io_clock now
+#include "read_ahead.h"
 static void sync_to(ds4_session *s,ds4_tokens *p) {
     require(!ds4_session_sync(s,p,error,sizeof(error)),"sync");
 }

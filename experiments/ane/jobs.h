@@ -1,3 +1,4 @@
+#include "pack.h"
 /* Two-turn repair workload. The model can only request one fixture by name.
  * The runner never invokes a shell or executes generated text. */
 typedef struct {
@@ -24,6 +25,16 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
         fail("job configuration");
     // Three waves consume at most 3 * (2 * 128 + 2 * (10 + 24)) tokens.
     // Each ANE draft window restarts with the latest 128 rows.
+    int pack = getenv("DS4_PACK") ? atoi(getenv("DS4_PACK")) : 1;
+    if (pack != 1 && pack != 2 && pack != 4 && pack != 8)
+        fail("invalid pack");
+    const int *suffix[8];
+    int lengths[8], storage[8][128];
+    const char *limit = getenv("DS4_ROUTE_MS");
+    double threshold = limit ? strtod(limit, NULL) : 0, last_ms = 0, latency[6] = {0};
+    if (limit && (!bench_seed || threshold <= 0 || pack == 1))
+        fail("route requires packed ANE");
+    int worker_mask = 0;
     int waves = 3;
     repair_case cases[96] = {0};
     ds4_decode_item batch[32] = {0};
@@ -66,6 +77,12 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
     int rounds = 0;
     for (int wave = 0; wave < waves; wave++) {
         for (int turn = 0; turn < 2; turn++) {
+            // Change draft placement only at a turn boundary with both slots drained.
+            bool worker = bench_seed && (!limit || last_ms >= threshold);
+            bool ordinary = plain || (bench_seed && !worker);
+            int before = rounds;
+            if (worker)
+                worker_mask |= 1 << (wave * 2 + turn);
             repair_case *cases_wave = cases + wave * count;
             t = now_sec();
             memset(bench_seen, 0, sizeof(bench_seen));
@@ -73,9 +90,9 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             for (int i = 0; i < count; i++) {
                 ds4_session *s = batch[i].session;
                 repair_case *j = &cases_wave[i];
-                if (bench_seed && i >= 2 && !seed_collect(i % 2))
+                if (pack == 1 && worker && i >= 2 && !seed_collect(i % 2))
                     fail("job drain");
-                if (bench_seed && i)
+                if (pack == 1 && worker && i)
                     seed_from[(i - 1) % 2] = now_sec();
                 char prompt[1600];
                 snprintf(prompt, sizeof(prompt), "%s%s",
@@ -96,17 +113,36 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
                     token_vec_push(&full, add.v[k]);
                 ds4_tokens_free(&pad);
                 ds4_tokens_free(&add);
+                if (pack > 1) {
+                    int slot = i % pack;
+                    memcpy(storage[slot], full.v + old, sizeof(storage[slot]));
+                    suffix[slot] = storage[slot];
+                    lengths[slot] = 128;
+                    ds4_tokens_free(&full);
+                    if (slot + 1 < pack)
+                        continue;
+                    int base = i - slot;
+                    pack_suffix(batch + base, suffix, lengths, pack);
+                    for (int k = 0; worker && k < pack; k++) {
+                        ds4_tokens tail = {.v = storage[k], .len = 128, .cap = 128};
+                        if (base + k >= 2 && !seed_collect(k % 2))
+                            fail("packed seed ack");
+                        if (!seed_submit(batch[base + k].session, &tail, base + k, 128 * k))
+                            fail("packed seed");
+                    }
+                    continue;
+                }
                 if (ds4_session_sync(s, &full, err, sizeof(err)) ||
                     s->qwen4_graph.pos != (unsigned)(old + 128))
                     fail(err);
-                if (bench_seed && i)
+                if (pack == 1 && worker && i)
                     seed_until[(i - 1) % 2] = now_sec();
                 ds4_tokens tail = {.v = full.v + old, .len = 128, .cap = 128};
-                if (bench_seed && !seed_submit(s, &tail, i))
+                if (worker && !seed_submit(s, &tail, i, 0))
                     fail("job seed");
                 ds4_tokens_free(&full);
             }
-            if (bench_seed) {
+            if (worker) {
                 seed_from[1] = seed_until[1] = 0;
                 for (int k = 0; k < 2; k++)
                     if (!seed_collect(k))
@@ -126,10 +162,10 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
                     for (int i = 0; i < width; i++) {
                         ds4_session *s = a[i].session;
                         a[i].token = bench_seen[group] ? bench_parent[group][i] : ds4_session_argmax(s);
-                        if (!plain && s->glm_mtp_have && s->glm_mtp_parent == a[i].token)
+                        if (!ordinary && s->glm_mtp_have && s->glm_mtp_parent == a[i].token)
                             proposed++;
                     }
-                    if (plain) {
+                    if (ordinary) {
                         if (ds4_sessions_eval_batch(a, width, err, sizeof(err)))
                             fail(err);
                         for (int i = 0; i < width; i++) {
@@ -164,7 +200,10 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
                 if (!bench_collect(batch + g * width))
                     fail("job drain");
             }
-            decode += now_sec() - t;
+            double duration = now_sec() - t;
+            last_ms = 1000 * duration / (rounds - before);
+            latency[wave * 2 + turn] = last_ms;
+            decode += duration;
             if (!turn)
                 for (int i = 0; i < count; i++) {
                     size_t n = strlen(cases_wave[i].path);
@@ -174,7 +213,12 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
         }
     }
     double wall = now_sec() - start;
-    printf("{\"waves\":%d,\"rounds\":%d,", waves, rounds);
+    printf("{\"pack\":%d,", pack);
+    printf("\"worker_mask\":%d,\"round_ms\":[", worker_mask);
+    for (int i = 0; i < 6; i++)
+        printf("%s%.4f", i ? "," : "", latency[i]);
+    printf("],");
+    printf("\"waves\":%d,\"rounds\":%d,", waves, rounds);
     printf("\"c\":%d,\"context\":%d,\"seconds\":%.6f,\"admission\":%.6f,\"decode\":%.6f,"
            "\"build\":%.6f,\"restore\":%.6f,\"tokens\":%d,\"accepted\":%d,\"proposed\":%d,"
            "\"calls\":%u,\"projection_calls\":0,\"seed_s\":%.6f,\"worker_s\":%.6f,\"overlap_s\":%.6f,"

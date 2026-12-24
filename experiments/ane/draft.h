@@ -228,7 +228,7 @@ static bool seed_collect(int slot) {
     seed_overlap+=fmax(0.0,fmin(stamp[1],seed_until[slot])-fmax(stamp[0],seed_from[slot]));
     return true;
 }
-static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
+static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i, int row0) {
     ds4_qwen4_gpu_graph *g=&s->qwen4_graph;
     if (prefix->len!=128 || g->pos<128 || !g->mtp_tail_valid || g->mtp_pos!=g->pos) return false;
     uint8_t slot=i%2,command=slot+2;
@@ -242,7 +242,7 @@ static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
     for (int j=0;j<128;j++,x+=10304) {
         int next=j==127?parent:prefix->v[j+1];
         qwen4_ref_row(&s->engine->model,s->engine->weights.token_embd,next,x);
-        if (!ds4_gpu_tensor_read(g->R,j*8192*sizeof(float),x+2048,8192*sizeof(float))) return false;
+        if (!ds4_gpu_tensor_read(g->R,(row0+j)*8192*sizeof(float),x+2048,8192*sizeof(float))) return false;
         for (int k=0;k<32;k++) {
             double a=(g->pos-128+j)*(double)g_qwen4_rope_freq[k];
             x[10240+k]=cos(a)*g_qwen4_rope_mscale;

@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
         if (ds4_session_create(&items[i].session,e,opt.context_size) ||
             ds4_session_sync(items[i].session,&prefix,err,sizeof(err))) fail(err);
         if (bench_seed && i) seed_until[(i-1)%2]=now_sec();
-        if (bench_seed && !seed_submit(items[i].session,&prefix,i)) fail("seed submit");
+        if (bench_seed && !seed_submit(items[i].session,&prefix,i,0)) fail("seed submit");
     }
     if (bench_seed) {
         seed_from[(count-1)%2]=seed_until[(count-1)%2]=0;

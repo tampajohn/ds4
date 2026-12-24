@@ -1,0 +1,130 @@
+{
+  "raw": [
+    {
+      "width": 2,
+      "serial": 0.235073,
+      "pack": 0.196475,
+      "max_rel_l2": 0.0626106209,
+      "top": 2,
+      "matched": 64
+    },
+    {
+      "width": 4,
+      "serial": 0.472046,
+      "pack": 0.327407,
+      "max_rel_l2": 0.0636227075,
+      "top": 4,
+      "matched": 128
+    },
+    {
+      "width": 8,
+      "serial": 0.999171,
+      "pack": 0.589745,
+      "max_rel_l2": 0.131615688,
+      "top": 8,
+      "matched": 228
+    }
+  ],
+  "raw_split_moe": [
+    {
+      "width": 1,
+      "serial": 0.236704,
+      "pack": 0.20068,
+      "max_rel_l2": 2.34832763e-07,
+      "top": 1,
+      "matched": 32
+    },
+    {
+      "width": 2,
+      "serial": 0.50448,
+      "pack": 0.607731,
+      "max_rel_l2": 0.0711085481,
+      "top": 2,
+      "matched": 64
+    },
+    {
+      "width": 4,
+      "serial": 1.256603,
+      "pack": 0.994675,
+      "max_rel_l2": 0.0641828871,
+      "top": 4,
+      "matched": 106
+    },
+    {
+      "width": 8,
+      "serial": 2.150012,
+      "pack": 1.797758,
+      "max_rel_l2": 0.134786706,
+      "top": 8,
+      "matched": 223
+    }
+  ],
+  "no_dense_split_k": [
+    {
+      "width": 1,
+      "serial": 0.240971,
+      "pack": 0.22057,
+      "max_rel_l2": 2.23152941e-07,
+      "top": 1,
+      "matched": 32
+    },
+    {
+      "width": 2,
+      "serial": 0.524911,
+      "pack": 0.563487,
+      "max_rel_l2": 3.62144408e-07,
+      "top": 2,
+      "matched": 64
+    },
+    {
+      "width": 4,
+      "serial": 1.104694,
+      "pack": 0.637623,
+      "max_rel_l2": 6.2024865e-07,
+      "top": 4,
+      "matched": 128
+    },
+    {
+      "width": 8,
+      "serial": 2.193199,
+      "pack": 1.153889,
+      "max_rel_l2": 6.2024865e-07,
+      "top": 8,
+      "matched": 256
+    }
+  ],
+  "stable_first": [
+    {
+      "width": 1,
+      "serial": 0.284434,
+      "pack": 0.177555,
+      "max_rel_l2": 2.34832763e-07,
+      "top": 1,
+      "matched": 32
+    },
+    {
+      "width": 2,
+      "serial": 0.395436,
+      "pack": 0.502524,
+      "max_rel_l2": 2.34832763e-07,
+      "top": 2,
+      "matched": 64
+    },
+    {
+      "width": 4,
+      "serial": 1.080289,
+      "pack": 0.68882,
+      "max_rel_l2": 3.77662694e-07,
+      "top": 4,
+      "matched": 128
+    },
+    {
+      "width": 8,
+      "serial": 2.096535,
+      "pack": 1.259184,
+      "max_rel_l2": 3.77662694e-07,
+      "top": 8,
+      "matched": 256
+    }
+  ]
+}

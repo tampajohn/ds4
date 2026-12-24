@@ -3,7 +3,7 @@ include Makefile
 ANE_DIR ?= ../ane-ds4
 .PHONY: ane-bench
 ane-bench: $(ANE_DIR)/bench $(ANE_DIR)/head
-$(ANE_DIR)/bench: experiments/ane/bench.c experiments/ane/jobs.h experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
+$(ANE_DIR)/bench: experiments/ane/bench.c experiments/ane/jobs.h experiments/ane/pack.h experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
 	mkdir -p $(ANE_DIR)
 	$(CC) $(CFLAGS) -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(METAL_LDLIBS)
 $(ANE_DIR)/head: experiments/ane/head.swift
@@ -34,6 +34,10 @@ $(ANE_DIR)/pipeline: experiments/ane/pipeline.swift
 	mkdir -p $(ANE_DIR)
 	xcrun swiftc -O $< -o $@
 ane-bench: $(ANE_DIR)/restore
-$(ANE_DIR)/restore: experiments/ane/restore.c ds4.h $(CORE_OBJS)
+$(ANE_DIR)/restore: experiments/ane/restore.c experiments/ane/read_ahead.h ds4.h $(CORE_OBJS)
 	mkdir -p $(ANE_DIR)
 	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)
+ane-bench: $(ANE_DIR)/schedule
+$(ANE_DIR)/schedule: experiments/ane/schedule.c experiments/ane/read_ahead.h experiments/ane/dispatch.h experiments/ane/pack.h experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
+	mkdir -p $(ANE_DIR)
+	$(CC) $(CFLAGS) -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(METAL_LDLIBS)
