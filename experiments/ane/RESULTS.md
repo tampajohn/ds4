@@ -310,3 +310,40 @@ For the next comparison, hold arrivals fixed and test whether packing more ready
 At C=16 the router selected 75 of 96 turns. Decode took 0.38 s less and admission took 0.24 s more. The two rates were within 0.3%, too close to rank from single runs. At C=32 native Metal drafting had the shortest decode time and the longest admission time.
 
 All 720 repeated repair attempts passed. Each pair of stripped first lines matched its same-concurrency GPU reference. All 62 restores passed token-history checks. The CPU staged 34 reads ahead of use. Temporary payload writes totaled 18.72 GB. This experiment used eight arithmetic templates and an 8,192-token shared source prefix. It measures neither open-ended coding quality nor independent memory bandwidth. Each configuration ran once in the order in [live.sh](live.sh). Core AI placement was requested and individual operations were not hardware profiled.
+
+## PLE suffix projections during GPU decode
+
+[Reproduce the runs](README.md#ple-suffix-prefill-while-metal-decodes) or inspect the [timing events and score comparisons](ple.json). The worker replaces both Metal PLE products on every incoming suffix. The GPU handles ordinary decode and all remaining target computation. These runs use an eight-session admission cap (four at C=8) and no speculative decoding. The GPU controls also reserve ready suffixes in advance. The serial run uses corrected INT4 without reserving ahead. The second GPU and pair runs reverse the initial comparison order at C=32.
+
+Throughput is correct repairs per warm minute. Admission and decode are totals in seconds. Return p95 measures tool-ready through first step in seconds. Reserved counts worker suffixes submitted before a decode step. Overlap is the share of worker wall time inside host decode intervals. Line changes count tickets with different stripped first lines for either the file request or the answer. Top-1 changes count turns with a different first-token argmax. L2 is the median relative error over full next-token score vectors at admission. All comparisons use the first same-width GPU run.
+
+| C | Mode | Repairs/min | Admission | Decode | Return p95 | Reserved | Overlap | Line changes | Top-1 changes | L2 |
+|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | gpu | 180.7 | 4.71 | 2.40 | 0.89 | — | — | 0 | 0 | 0.00% |
+| 8 | int4 | 168.3 | 5.43 | 2.48 | 1.10 | 25/48 | 49% | 3 | 3 | 17.01% |
+| 8 | pair | 158.2 | 5.81 | 2.62 | 0.99 | 26/48 | 42% | 0 | 0 | 14.10% |
+| 16 | gpu | 135.0 | 14.79 | 6.18 | 2.37 | — | — | 0 | 0 | 0.00% |
+| 16 | int4 | 135.9 | 14.72 | 6.11 | 2.40 | 47/96 | 43% | 6 | 3 | 15.78% |
+| 16 | pair | 134.1 | 15.04 | 6.13 | 2.46 | 54/96 | 49% | 0 | 0 | 12.96% |
+| 32 | gpu | 151.9 | 28.90 | 8.60 | 2.54 | — | — | 0 | 0 | 0.00% |
+| 32 | int4 | 155.4 | 28.38 | 8.25 | 2.55 | 165/192 | 72% | 6 | 3 | 15.91% |
+| 32 | pair | 179.8 | 24.40 | 7.17 | 2.13 | 165/192 | 81% | 0 | 0 | 13.22% |
+| 32 | serial | 151.9 | 28.91 | 8.54 | 2.61 | 0/192 | 0% | 0 | 0 | 13.22% |
+| 32 | gpu2 | 157.2 | 27.88 | 8.34 | 2.44 | — | — | 0 | 0 | 0.00% |
+| 32 | pair2 | 157.6 | 28.15 | 7.97 | 2.61 | 165/192 | 78% | 0 | 0 | 13.22% |
+
+All 792 repeated arithmetic repairs passed. The benchmark replaced the GPU projections on 135,168 suffix rows and checked each n-gram ID. The corrected worker preserved every first-token choice and both stripped first lines on all 360 of its tickets, including the serial arm. Raw bytes sometimes differed at line endings. Single INT4 changed 15 first-line pairs and nine first-token choices. The same templates recur, so these counts do not estimate quality on arbitrary code.
+
+The single and corrected INT4 graphs had 15.45% and 1.14% relative projection errors on 256 sampled n-gram inputs against the original weight reference. Correction left substantial downstream drift. At C=32 the corrected graph still showed 13.22% median and 45.22% maximum relative score error. Later turns can also reflect prior differences in generated text. Passing the fixtures cannot establish equivalence for sampling, long trajectories or less constrained generation.
+
+The first C=32 pair run led its GPU control by 18.4%. Reversing the order produced a 0.3% lead. Even the initial prefix, which uses the same Metal code before either route activates, took 5.77 versus 7.26 seconds in the first comparison and 7.80 versus 7.74 seconds in the repeat. The large gain did not reproduce.
+
+Of the 192 turns at C=32, 165 were ready early enough to start worker preparation before a decode step. Corrected INT4 spent 60–70 ms waiting on replies across the entire run, compared with 298 ms in serial mode. The repeat spent 745 ms preparing inputs, including n-gram gathers, and 22 ms copying worker results to GPU buffers. The GPU control gathers inside its normal graph, so its preparation counter includes only prompt work. The worker ran for just 319 ms total in the repeat. Hiding that interval alone offers limited scope for speeding up a 36.5-second run.
+
+In [separate macmon samples](ple-power.json), the ANE averaged about 0.001 W in the two background windows, 3.83 W while repeatedly running the single graph and 5.41 W with the corrected graph. These are system-wide readings under sustained worker load. They support actual ANE activity. They cannot establish per-operation placement, concurrent device occupancy, dedicated memory bandwidth or energy per repair.
+
+### Matched admission cycles
+
+The [same-process control](ple-match.json) alternated order across ten measured pairs after one warmup pair. Both paths started from the same restored 8K snapshot, advanced eight incumbent sessions by one token and admitted eight 128-token suffixes. All 80 arrival argmax choices matched. GPU-only was faster in eight pairs. The median wall times were 1,078.6 ms on GPU alone and 1,100.4 ms with the corrected worker. The median paired penalty was 21.8 ms. Total measured time rose 2.3%.
+
+Keep the worker opt-in. The experiment demonstrates offloading actual suffix products and overlapping worker time with decode. It provides no reproducible throughput advantage for this placement. The next candidate should account for more of the admission interval and preserve target arithmetic. Profile the remaining packed Metal prefill before moving another projection.

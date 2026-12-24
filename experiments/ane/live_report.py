@@ -29,7 +29,7 @@ class Turn(NamedTuple):
     worker: int
 
 
-def replay(r):
+def replay(r, *, bulk=False, reserve=False):
     width = r["c"] // 2
     assert len(r["turns"]) == 12 * width and len(r["trace"]) == r["ticks"]
     sessions = [
@@ -52,7 +52,19 @@ def replay(r):
             for i, s in enumerate(sessions)
             if i not in active and cursor[i] < 6 and s[cursor[i]].due <= now
         )
-        cap = 4 if active and ms > 85 else min(width, 8)
+        cap = 4 if active and ms > 85 and not bulk else min(width, 8)
+        if reserve and waiting:
+            # A pack reserved before the previous decode may be smaller
+            # than the current queue. Enforce oldest-first and full use
+            # of slots for requests already waiting at the previous tick.
+            actual = sum(t.begin == tick for s in sessions for t in s)
+            prior = r["trace"][tick - 2][0] if tick > 1 else now
+            assert (
+                max(1, min(cap, sum(due <= prior for due, _ in waiting)))
+                <= actual
+                <= cap
+            )
+            cap = actual
         entering = waiting[:cap]
         if entering:
             packs[len(entering) - 1] += 1

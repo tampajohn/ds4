@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import os
 import socket
 import subprocess
 import tempfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+
+from ple_worker import ple_worker
 
 SHAPES = {
     "qkv": (2048, [8192, 512, 512, 512, 128]),
@@ -118,14 +121,34 @@ def run(args):
                 *map(str, fds),
                 str(shared_fd),
             ]
+            extra = []
+            env = os.environ.copy()
+            kind = env.get("DS4_PLE_KIND")
+            if kind:
+                if (
+                    mode != "plain"
+                    or not env.get("DS4_LIVE")
+                    or not env.get("DS4_FLOW_BULK")
+                ):
+                    raise ValueError("PLE requires ordinary live bulk scheduling")
+                sock, mem = stack.enter_context(ple_worker(d, kind))
+                extra = [sock.fileno(), mem.fileno()]
+                env["DS4_PLE_SOCKET"], env["DS4_PLE_MAP"] = map(str, extra)
             proc = subprocess.run(
                 cmd,
+                env=env,
                 stdout=subprocess.PIPE,
-                pass_fds=tuple(f for f in [fd, *fds, shared_fd] if f >= 0),
+                pass_fds=tuple(f for f in [fd, *fds, shared_fd, *extra] if f >= 0),
                 check=True,
                 timeout=600,
             )
             result = json.loads(proc.stdout.splitlines()[-1])
+            if env.get("DS4_PLE_MATCH"):
+                assert result["c"] == c and len(result["pairs"]) == 22
+                if args.output:
+                    args.output.write_text(json.dumps(result, indent=2) + "\n")
+                print(json.dumps(result))
+                return
             assert (
                 result["c"] == c
                 and result["tokens"]

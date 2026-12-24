@@ -1,0 +1,30 @@
+[
+  {
+    "mode": "idle",
+    "samples": 20,
+    "cpu_power": 15.4571902,
+    "gpu_power": 1.97851005,
+    "ane_power": 0.0007052
+  },
+  {
+    "mode": "int4",
+    "samples": 20,
+    "cpu_power": 21.32924455,
+    "gpu_power": 1.76060375,
+    "ane_power": 3.8327419
+  },
+  {
+    "mode": "pair",
+    "samples": 20,
+    "cpu_power": 24.72264205,
+    "gpu_power": 1.7745147,
+    "ane_power": 5.41070905
+  },
+  {
+    "mode": "idle",
+    "samples": 21,
+    "cpu_power": 15.996824523809524,
+    "gpu_power": 2.0220554285714285,
+    "ane_power": 0.0010492380952380953
+  }
+]

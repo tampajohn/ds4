@@ -10,6 +10,7 @@ typedef struct {
     bool active;
     double last;
     cold_row cold;
+    int history[DS4_MAX_PLE_NGRAM];
 } request_state;
 
 static void live_evict(ds4_decode_item *batch, request_state *req, int count, int keep, bool predict,
@@ -54,10 +55,22 @@ static int live_ready(request_state *req, int count, double now, int cap, int *i
     }
     return n;
 }
+static void live_tokens(ds4_engine *e, repair_case *job, int turn, int *storage) {
+    ds4_tokens add = {0}, pad = {0};
+    job_prompt(e, job, turn % 2, &add, &pad);
+    for (int k = 0; k < 128 - add.len; k++)
+        storage[k] = pad.v[0];
+    memcpy(storage + 128 - add.len, add.v, add.len * sizeof(int));
+    ds4_tokens_free(&add);
+    ds4_tokens_free(&pad);
+}
+
+#include "ple.h"
+
 static void live_admit(ds4_engine *e, int ctx, request_state *req, ds4_decode_item *batch, repair_case *cases,
                        int count, int *ids, int n, int tick, double start, bool worker, flow_metrics *metrics,
-                       double *admission) {
-    int storage[8][128], lengths[8];
+                       double *admission, ple_pack *p) {
+    int lengths[8];
     const int *suffix[8];
     ds4_decode_item packed[8];
     for (int j = 0; j < n; j++) {
@@ -66,30 +79,32 @@ static void live_admit(ds4_engine *e, int ctx, request_state *req, ds4_decode_it
         packed[j] = batch[id];
     }
     double begin = now_sec();
+    if (!p->n)
+        ple_prepare(p, e, req, cases, count, ids, n);
+    if (p->n != n || memcmp(ids, p->ids, n * sizeof(int)))
+        fail("PLE order");
     for (int j = 0; j < n; j++) {
-        int id = ids[j], turn = req[id].turn;
-        ds4_tokens add = {0}, pad = {0};
-        job_prompt(e, cases + count * (turn / 2) + id, turn % 2, &add, &pad);
-        for (int k = 0; k < 128 - add.len; k++)
-            storage[j][k] = pad.v[0];
-        memcpy(storage[j] + 128 - add.len, add.v, add.len * sizeof(int));
-        ds4_tokens_free(&add);
-        ds4_tokens_free(&pad);
-        suffix[j] = storage[j];
+        suffix[j] = p->tokens[j];
         lengths[j] = 128;
     }
+    ple_finish(p, e, start);
     pack_suffix(packed, suffix, lengths, n);
+    bench_ple_ids = NULL;
+    p->n = 0;
     for (int j = 0; j < n; j++) {
         int id = ids[j];
         request_state *r = req + id;
         request_turn *t = r->turns + r->turn;
+        if (p->logits)
+            memcpy(p->logits + (6 * id + r->turn) * DS4_N_VOCAB, packed[j].session->logits,
+                   DS4_N_VOCAB * sizeof(float));
         r->active = true;
         r->parent = ds4_session_argmax(packed[j].session);
         t->begin = tick;
         t->admit = begin - start;
         t->worker = worker;
         if (worker) {
-            ds4_tokens tail = {.v = storage[j], .len = 128, .cap = 128};
+            ds4_tokens tail = {.v = p->tokens[j], .len = 128, .cap = 128};
             if (j >= 2 && !seed_collect(j % 2))
                 fail("live seed reuse");
             if (!seed_submit_at(packed[j].session, &tail, id, 128 * j, j % 2))
@@ -122,6 +137,14 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     // Every tick advances at least one request. Each request has at most
     // three 10-step file lookups and three 24-step repair turns.
     double trace[32 * 3 * (10 + 24)][2];
+    ple_pack *p = xcalloc(1, sizeof(*p));
+    ple_open(p);
+    bool reserve = getenv("DS4_PLE_EXPERIMENT") && !getenv("DS4_PLE_SERIAL");
+    if (reserve && !getenv("DS4_FLOW_BULK"))
+        fail("reservation requires fixed cap");
+    if (p->shared)
+        for (int i = 0; i < count; i++)
+            memcpy(req[i].history, batch[i].session->qwen4_graph.ple_prev, sizeof(req[i].history));
     double admission = 0, decode = 0, load_ms = 0, start = now_sec();
     while (finished < count) {
         int ids[8], hot = 0;
@@ -131,7 +154,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         int cap = width < 8 ? width : 8;
         if (hot && load_ms > 85 && !getenv("DS4_FLOW_BULK"))
             cap = 4;
-        int n = live_ready(req, count, now, cap, ids);
+        int n = live_ready(req, count, now, p->n ? p->n : cap, ids);
         if (!hot && !n) {
             double until = now + 1;
             for (int i = 0; i < count; i++)
@@ -149,12 +172,22 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         tick++;
         if (n) {
             bool worker = bench_seed && (!threshold || load_ms >= threshold);
-            live_admit(e, ctx, req, batch, cases, count, ids, n, tick, start, worker, &m, &admission);
+            live_admit(e, ctx, req, batch, cases, count, ids, n, tick, start, worker, &m, &admission, p);
             packs[n]++;
             if (hot)
                 m.interleaved++;
         }
+        if (reserve) {
+            int next[8];
+            double prep = now_sec();
+            int k = live_ready(req, count, prep - start, cap, next);
+            if (k)
+                ple_prepare(p, e, req, cases, count, next, k);
+            admission += now_sec() - prep;
+        }
         double begin = now_sec();
+        if (p->n)
+            p->decode_start = begin;
         int stepped = 0;
         bool worker_tick = false, ordinary_tick = false;
         // Compact active sessions separately for each worker bank. Ordinary
@@ -232,6 +265,8 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                     accepted += num[j] - 1;
                     r->parent = spec ? bench_parent[bank][j] : ds4_session_argmax(items[j].session);
                     if (strchr(out, '\n') || t->steps >= ((r->turn % 2) ? 24 : 10)) {
+                        if (p->shared)
+                            memcpy(r->history, items[j].session->qwen4_graph.ple_prev, sizeof(r->history));
                         t->done = stamp;
                         t->end = tick;
                         r->active = false;
@@ -257,6 +292,8 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                 fail("live reply");
         }
         double elapsed = now_sec() - begin;
+        if (p->n)
+            p->decode_end = begin + elapsed;
         decode += elapsed;
         load_ms = elapsed * 1000;
         for (int bank = 0; bank < 2; bank++)
@@ -266,7 +303,21 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     for (int i = 0; i < count; i++)
         if (req[i].cold.file.fp || !batch[i].session || req[i].turn != 6)
             fail("unfinished request");
-    printf("{\"waves\":3,\"rounds\":%.8f,\"ticks\":%d,\"mixed\":%d,\"remapped\":%d,\"keep\":%d,\"packs\":[",
+    if (p->n || (p->shared && bench_ple_used != count * 6u * 128u))
+        fail("PLE coverage");
+    printf("{");
+    ple_print(p);
+    if (p->shared)
+        munmap(p->shared, 48u << 20);
+    if (p->logits) {
+        FILE *f = fopen(getenv("DS4_PLE_LOGITS"), "wb");
+        size_t rows = 6 * count;
+        if (!f || fwrite(p->logits, DS4_N_VOCAB * sizeof(float), rows, f) != rows || fclose(f))
+            fail("PLE logits");
+        free(p->logits);
+    }
+    free(p);
+    printf("\"waves\":3,\"rounds\":%.8f,\"ticks\":%d,\"mixed\":%d,\"remapped\":%d,\"keep\":%d,\"packs\":[",
            rows / (double)count, tick, mixed, holes, keep);
     for (int k = 1; k <= 8; k++)
         printf("%s%d", k > 1 ? "," : "", packs[k]);

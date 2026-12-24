@@ -62349,6 +62349,8 @@ static void qwen4_graph_reset(ds4_qwen4_gpu_graph *g) {
 
 #ifdef DS4_ANE_BENCH
 static bool bench_match_split;
+static uint32_t *bench_ple_ids;
+static unsigned bench_ple_used;
 #endif
 /* rows > 0 limits the product to a contiguous leading prefix of w. */
 static bool qwen4_gemv_rows(ds4_gpu_tensor *out, const ds4_model *m, const ds4_tensor *w,
@@ -88652,7 +88654,17 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
     for (int i = 0; ok && i < count; i++) qwen4_batch_row_graph(&rowg[i], mem[i].session, &views[i]);
     if (ok) ok = qwen4_batch_scratch_ensure(g, (uint32_t)count * 2u);
     if (ok) ok = qwen4_batch_stage_embeddings_ragged(mem, count, N, m, w, g, ple_ids);
-    bool ngrams_staged = false;
+    bool ngrams_staged = false, staged_ple = false;
+#ifdef DS4_ANE_BENCH
+    if (bench_ple_ids) {
+        if (!mem[0].suffix || !ok || memcmp(ple_ids, bench_ple_ids, N * DS4_N_PLE_HEADS * sizeof(uint32_t)))
+            ok = false;
+        else {
+            staged_ple = ngrams_staged = true;
+            bench_ple_used += N;
+        }
+    }
+#endif
     for (uint32_t il = 0; ok && il < n_trunk; il++) {
         const ds4_layer_weights *l = &w->layer[il];
         if (!ngrams_staged && ds4_qwen4_layer_is_ple(il)) {
@@ -88662,9 +88674,9 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
             if (!ok) break;
         }
         if (ds4_qwen4_layer_is_ple(il)) {
-            ok = qwen4_gemv(g->ple_key, m, l->ple_key, g->ple_emb, T) &&
-                 qwen4_gemv(g->ple_val, m, l->ple_value, g->ple_emb, T) &&
-                 ds4_gpu_qwen4_ple_gate_tensor(g->ple_gated, g->ple_normed, g->R, g->ple_key, g->ple_val,
+            if (!staged_ple) ok = qwen4_gemv(g->ple_key, m, l->ple_key, g->ple_emb, T) &&
+                 qwen4_gemv(g->ple_val, m, l->ple_value, g->ple_emb, T);
+            if (ok) ok = ds4_gpu_qwen4_ple_gate_tensor(g->ple_gated, g->ple_normed, g->R, g->ple_key, g->ple_val,
                                                m->map, m->size, l->ple_norm_key->abs_offset,
                                                l->ple_norm_query->abs_offset, l->ple_norm_conv->abs_offset,
                                                T, DS4_N_EMBD, DS4_N_HC, DS4_RMS_EPS);

@@ -71,6 +71,7 @@ static void job_step(ds4_engine *e, ds4_decode_item *batch, repair_case *cases_w
 
 #include "flow.h"
 #include "live.h"
+#include "ple_match.h"
 static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, int count, int width,
                 int context, bool plain) {
     char err[512] = {0};
@@ -121,6 +122,8 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             ds4_session_load_snapshot(batch[i].session, &snapshot, err, sizeof(err)))
             fail(err);
     }
+    if (getenv("DS4_PLE_MATCH") && plain)
+        return ple_match(e, opt->context_size, &snapshot, batch, cases, count);
     ds4_session_snapshot_free(&snapshot);
     double restore = now_sec() - t;
     if (!plain && !bench_seed)
