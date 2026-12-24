@@ -7,6 +7,8 @@ static void fail(const char *what) {
     exit(1);
 }
 
+#include "jobs.h"
+
 int main(int argc, char **argv) {
     if (argc != 13) fail("model prompt mode cohorts width cycles rows socket qkv out eh shared_fd");
     const char *mode = argv[3];
@@ -40,7 +42,7 @@ int main(int argc, char **argv) {
     char err[512] = {0};
     FILE *fp = fopen(argv[2],"rb");
     if (!fp) fail("prompt input");
-    char src[65536];
+    static char src[524288];
     size_t bytes = fread(src,1,sizeof(src)-1,fp);
     src[bytes] = 0;
     fclose(fp);
@@ -49,6 +51,14 @@ int main(int argc, char **argv) {
         .glm_mtp=!plain, .context_size=1024, .prefill_chunk=256,
         .placement_session_count_hint=count, .share_session_prefill_workspace=true,
     };
+    int context=getenv("DS4_JOB_CONTEXT")?atoi(getenv("DS4_JOB_CONTEXT")):8192;
+    if (getenv("DS4_JOB_FILE")) {
+        if (getenv("DS4_BENCH_MAP")) fail("mapped n-grams unsupported for jobs");
+        if (context<2048 || context>32768) fail("context");
+        opt.context_size=context+1024;
+        opt.prefill_chunk=1024;
+        setenv("DS4_QWEN4_MTP_PREFILL","off",1);
+    }
     opt.ngrams_in_ram=getenv("DS4_BENCH_RAM")!=NULL;
     if (opt.ngrams_in_ram && getenv("DS4_BENCH_MAP")) fail("choose one storage mode");
     double opened=now_sec();
@@ -75,6 +85,7 @@ int main(int argc, char **argv) {
         if (mapped==MAP_FAILED) fail("mmap");
         m->ngram_memory=mapped;
     }
+    if (getenv("DS4_JOB_FILE")) return jobs(e,&opt,src,count,width,context,plain);
     ds4_tokens src_ids = {0};
     ds4_tokenize_text(e,src,&src_ids);
     ds4_decode_item items[32] = {0};

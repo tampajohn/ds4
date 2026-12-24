@@ -146,3 +146,29 @@ The table gives verified tokens/s in the first and reverse-order passes. Compare
 | 32 | 400.5 / 202.3 | 352.6 / 209.8 | 340.1 / 207.4 |
 
 At C=32 a threshold of 1 removed 210 of 768 speculative rows but reduced accepted drafts from 541 to 460. That is 13.7% fewer total target rows, including the mandatory first row per session, and 6.2% fewer generated tokens. The throughput effect changed sign in reverse order. Keep the gate optional. Every repeated threshold produced identical complete greedy tokens for its own two runs. All 27 gate and prompt-history trials matched the previous Metal control over their common output lengths. This is a short code sample, with no claim about behavior on a broad task suite.
+
+## Three waves of file requests and repairs
+
+[Workload measurements](workload.json) and [run instructions](README.md#multi-turn-repair-workload). The primary metric is correct repairs per minute over six consecutive turns. Warm time includes prompt admission, tool lookup, generation and worker drain. The prefix-inclusive rate also charges once for building the prefix and cloning it across the sessions. Both exclude engine startup, worker startup and offline scoring. Aggregate tokens/s includes extra generation while waiting for the slowest stream to finish a line. It excludes input tokens.
+
+| Prefix | Sessions | Draft | Passed | Repairs/min | With prefix | Aggregate tok/s | Decode tok/s | Admission (s) | Decode (s) |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 8192 | 8 | None | 24/24 | 107.3 | 69.6 | 34.0 | 115.6 | 9.48 | 3.95 |
+| 8192 | 8 | Metal | 24/24 | 105.6 | 69.5 | 34.9 | 123.3 | 9.78 | 3.86 |
+| 8192 | 8 | Core AI | 24/24 | 112.6 | 73.3 | 36.7 | 121.6 | 8.93 | 3.86 |
+| 8192 | 16 | None | 48/48 | 120.0 | 92.5 | 40.0 | 136.9 | 17.00 | 7.01 |
+| 8192 | 16 | Metal | 48/48 | 119.3 | 92.2 | 40.5 | 192.8 | 19.06 | 5.07 |
+| 8192 | 16 | Core AI | 48/48 | 121.1 | 93.0 | 40.2 | 187.2 | 18.67 | 5.11 |
+| 8192 | 32 | None | 96/96 | 101.6 | 87.0 | 35.6 | 177.4 | 45.32 | 11.37 |
+| 8192 | 32 | Metal | 96/96 | 108.1 | 93.1 | 39.1 | 235.3 | 44.43 | 8.86 |
+| 8192 | 32 | Core AI | 96/96 | 106.5 | 90.5 | 37.6 | 223.4 | 45.00 | 9.11 |
+| 16384 | 8 | Metal | 24/24 | 82.8 | 39.9 | 27.7 | 95.8 | 12.36 | 5.02 |
+| 16384 | 8 | Core AI | 24/24 | 86.2 | 40.7 | 28.2 | 94.8 | 11.73 | 4.98 |
+
+At 8,192 tokens every arm passed 168/168 tickets across the three concurrency levels. File requests and repair expressions matched the plain control after stripping first-line whitespace. These are repeated tests of eight templates. They establish narrow functional agreement, with no test of repository recall or open-ended agent quality.
+
+At C=32 the Core AI pipeline took 54.11 seconds, including 45.00 seconds admitting 192 chunks of 128 tokens. The worker spent 1.20 seconds on decode proposals, of which 1.11 seconds intersected host verification windows for the other cohort. This is wall-clock overlap, with no inference about physical bandwidth isolation. Metal accepted 900/992 proposals and the independent worker accepted 851/992. Different draft histories and quantization both affect that comparison.
+
+A 10% cut in the 45 seconds spent admitting chunks would save 4.5 seconds, twice the observed 2.26-second decode saving over plain Metal. This is a sensitivity calculation. The next optimization to test is batching independent 128-token suffixes while keeping each session's recurrent state, attention positions and cache writes separate. Start with shared dense projections and per-session sequence operations. Keep the full target verifier on Metal. Check per-session logits and greedy continuations against sequential admission before measuring throughput.
+
+One run per configuration on AC power. Order at C=8 was Core AI, Metal, plain. C=16 used plain, Metal, Core AI. C=32 used Metal, Core AI, plain. The longer C=8 comparison used Metal followed by Core AI. Run order, background work and power state can affect small differences. No evidence here establishes a consistent advantage over native Metal drafting.

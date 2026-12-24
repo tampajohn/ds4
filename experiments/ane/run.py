@@ -128,7 +128,8 @@ def run(args):
             result = json.loads(proc.stdout.splitlines()[-1])
             assert (
                 result["c"] == c
-                and result["tokens"] == args.cycles * c + result["accepted"]
+                and result["tokens"]
+                == result.get("rounds", args.cycles) * c + result["accepted"]
             )
             result["project"] = "pipeline" if args.pipeline else args.project
             assert result["projection_calls"] == result["calls"] * sum(

@@ -84881,9 +84881,9 @@ static int ds4_session_sync_internal(ds4_session *s, const ds4_tokens *prompt, c
                 break;
             }
 #ifdef DS4_ANE_BENCH
-            if (s->qwen4_graph.mtp_R && getenv("DS4_ANE_SEED") && i==0 && chunk==128 && prompt->len==128) {
+            if (s->qwen4_graph.mtp_R && getenv("DS4_ANE_SEED") && i==start && chunk==128 && prompt->len==start+128) {
                 // The worker owns this single-chunk prompt's predictor history.
-                s->qwen4_graph.mtp_pos=128;
+                s->qwen4_graph.mtp_pos=prompt->len;
             } else
 #endif
             if (s->qwen4_graph.mtp_R) {

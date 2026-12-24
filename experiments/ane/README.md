@@ -157,3 +157,26 @@ For this non-streaming model, DS4's auto MTP policy initializes the historical p
 DS4_ANE_SEED=1 bypasses that native draft-cache preparation. As soon as Metal finishes a session's 128-token target prefill, the runner passes that session's trunk streams and shifted embeddings to the worker. The worker computes prompt K/V in four groups of 32, stores them in its own cache and acknowledges slot reuse. This can overlap the next session's target prefill. The final row uses the first greedy target token. Only K/V is required for these historical rows. The normal MTP step computes attention and experts for new proposals. This benchmark covers one text chunk and fixed cohort membership. Metal still computes all 40 target layers. It does not establish full Qwen4 target prefill on the ANE.
 
 admission_s covers the group's session creation, prompt processing and seed drain. seed_overlap measures worker time intersecting the following session's creation and sync interval. Timings measure host call windows. Worker preparation ends before the two decode warmups. Decode throughput excludes admission and warmup.
+
+## Multi-turn repair workload
+
+Build the corrected residual worker and its seed assets as above. Use Python 3.10 or later. Run one process at a time. Leave storage and scheduling overrides unset.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j4 -f "$a/Makefile" all ane-bench test-qwen4-mtp-policy
+python3 "$a/test_repairs.py"
+python3 "$a/repairs.py" build "$d"
+sh "$a/job.sh" 4 8192 ane3 metal3 plain3
+sh "$a/job.sh" 8 8192 plain3 metal3 ane3
+sh "$a/job.sh" 16 8192 metal3 ane3 plain3
+sh "$a/job.sh" 4 16384 metal3 ane3
+python3 "$a/workload_report.py" "$d" > "$d/workload.json"
+```
+
+The first argument is half the concurrency. The next argument gives the shared prefix length. The suffix 3 identifies the three-wave run files. The runner creates an in-memory snapshot of the initial tokens of ds4.c, then clones it into each session. All sessions keep their target state across three tickets. Each ticket contributes two 128-token chunks, left-padded with newlines. The first prompts a file request. A matching filename and closing syntax at the start of the response unlock the fixture contents, two test examples and a return-expression prompt. The second answer is the first line of generated Python. A bounded AST interpreter evaluates it on integers 0 through 100. Generated text never runs as Python code or shell commands. The scorer counts a ticket once if the file opened and all 101 results match.
+
+Plain uses ordinary Metal decoding. Metal uses native speculative decoding and native draft preparation for the new chunks. ANE uses the corrected Core AI worker with a fresh 128-row draft history at every turn and absolute rotary positions. The original long prefix has no populated draft history. Metal can retain draft rows across turns. Both speculative modes verify with the full Metal target and GPU argmax. The comparison includes these history differences.
+
+A turn ends at the first round where all sessions emitted a newline, or after 10 rounds for file requests and 24 for expressions. One round generates one or two tokens per stream. Extra tokens after the first newline count toward aggregate throughput and remain in session history. Output scoring ignores those extra lines. The workload uses synchronized groups with serial suffix admission. It measures short tool interactions with long resident state. Its eight parameterized arithmetic templates do not require retrieval from the prefix.

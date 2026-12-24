@@ -134,6 +134,7 @@ static bool bench_project(ds4_qwen4_gpu_graph *g, int k, uint32_t n,
  * the MTP KV history after the initial 128-token Metal prefill. */
 #define SLOT_BYTES (8u << 20)
 
+static uint32_t bench_origin[2][16];
 static uint32_t bench_next[2][16];
 
 static bool bench_submit(qwen4_batch_member *mem, const uint32_t *committed,
@@ -147,14 +148,14 @@ static bool bench_submit(qwen4_batch_member *mem, const uint32_t *committed,
     float *src=(float *)(p+4096);
     for (int i=0;i<bench_batch;i++) {
         ds4_qwen4_gpu_graph *r=&mem[i].session->qwen4_graph;
-        if (!committed[i] || committed[i]>mem[i].n || pos[i]+committed[i]>192) return false;
+        if (!committed[i] || committed[i]>mem[i].n || pos[i]+committed[i]-bench_origin[slot][i]>192) return false;
         if (!bench_next[slot][i] && !bench_seed) {
             unsigned char *kv=p+(2u<<20)+i*262144;
             if (pos[i]!=128 ||
                 !ds4_gpu_tensor_read(r->layer_k_cache[40],0,kv,131072) ||
                 !ds4_gpu_tensor_read(r->layer_v_cache[40],0,kv+131072,131072)) return false;
         } else if (bench_next[slot][i]!=pos[i]) return false;
-        meta[2*i]=pos[i];
+        meta[2*i]=pos[i]-bench_origin[slot][i];
         meta[2*i+1]=committed[i];
         for (uint32_t j=0;j<committed[i];j++) {
             uint32_t row=mem[i].row0+j;
@@ -229,7 +230,7 @@ static bool seed_collect(int slot) {
 }
 static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
     ds4_qwen4_gpu_graph *g=&s->qwen4_graph;
-    if (prefix->len!=128 || g->pos!=128 || !g->mtp_tail_valid || g->mtp_pos!=128) return false;
+    if (prefix->len!=128 || g->pos<128 || !g->mtp_tail_valid || g->mtp_pos!=g->pos) return false;
     uint8_t slot=i%2,command=slot+2;
     unsigned char *p=bench_slots+slot*SLOT_BYTES;
     int32_t *meta=(int32_t *)p;
@@ -243,7 +244,7 @@ static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
         qwen4_ref_row(&s->engine->model,s->engine->weights.token_embd,next,x);
         if (!ds4_gpu_tensor_read(g->R,j*8192*sizeof(float),x+2048,8192*sizeof(float))) return false;
         for (int k=0;k<32;k++) {
-            double a=j*(double)g_qwen4_rope_freq[k];
+            double a=(g->pos-128+j)*(double)g_qwen4_rope_freq[k];
             x[10240+k]=cos(a)*g_qwen4_rope_mscale;
             x[10272+k]=sin(a)*g_qwen4_rope_mscale;
         }
@@ -251,6 +252,7 @@ static bool seed_submit(ds4_session *s, const ds4_tokens *prefix, int i) {
     if (!bench_transfer(bench_fd,&command,1,true)) return false;
     g->mtp_tail_cached=true;
     g->mtp_tail_next_token=parent;
-    bench_next[meta[0]][meta[1]]=128;
+    bench_origin[meta[0]][meta[1]]=g->pos-128;
+    bench_next[meta[0]][meta[1]]=g->pos;
     return true;
 }
