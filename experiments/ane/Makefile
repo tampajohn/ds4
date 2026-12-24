@@ -3,7 +3,7 @@ include Makefile
 ANE_DIR ?= ../ane-ds4
 .PHONY: ane-bench
 ane-bench: $(ANE_DIR)/bench $(ANE_DIR)/head
-$(ANE_DIR)/bench: experiments/ane/bench.c experiments/ane/jobs.h experiments/ane/flow.h experiments/ane/read_ahead.h experiments/ane/pack.h experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
+$(ANE_DIR)/bench: experiments/ane/bench.c experiments/ane/jobs.h experiments/ane/live.h experiments/ane/flow.h experiments/ane/read_ahead.h experiments/ane/pack.h experiments/ane/draft.h ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS))
 	mkdir -p $(ANE_DIR)
 	$(CC) $(CFLAGS) -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(METAL_LDLIBS)
 $(ANE_DIR)/head: experiments/ane/head.swift

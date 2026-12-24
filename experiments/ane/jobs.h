@@ -70,6 +70,7 @@ static void job_step(ds4_engine *e, ds4_decode_item *batch, repair_case *cases_w
 }
 
 #include "flow.h"
+#include "live.h"
 static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, int count, int width,
                 int context, bool plain) {
     char err[512] = {0};
@@ -124,6 +125,7 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
     double restore = now_sec() - t;
     if (!plain && !bench_seed)
         setenv("DS4_QWEN4_MTP_PREFILL", "on", 1);
+    if (getenv("DS4_LIVE")) return live_jobs(e,opt->context_size,context,width,plain,cases,batch,build,restore);
     if (getenv("DS4_FLOW"))
         return flow(e, opt->context_size, context, width, plain, cases, batch, build, restore);
     int tokens = 0, accepted = 0, proposed = 0;

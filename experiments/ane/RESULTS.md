@@ -281,3 +281,32 @@ The stress case forces storage traffic even when memory is plentiful. It demonst
 Across the 15 runs, all 960 repeated ticket attempts passed and matched the first-line tool requests and repairs of the corresponding variable-pack GPU reference. All 180 restores passed the full token-history check. The temporary files carried 55.72 GB of payload in total. They were closed after use. The thread hid an estimated 10.15 s of read time across the runs. This counts time overlapping other work or the simulated tool delay and cannot be interpreted as net throughput gained.
 
 With packs fixed at eight, routing increased correct repairs/min by 6.4% against the matched GPU control. Deferring 36 of 66 worker collections increased measured overlap from 38.9% to 66.6% and reduced decode time from 10.10 to 9.64 s. Admission time also changed by 0.91 s. The fastest C=32 result remained the variable-pack GPU control. Keep both pacing and worker placement selectable and evaluate them against the actual arrival pattern.
+
+## Independent request admission at 8K
+
+This run removes the wait for every request in a group to finish its turn. The two banks still determine predictor addresses. Each session has its own deadline, stop condition, checkpoint and admission decision. See [the reproduction steps](README.md#per-request-admission) and [relative timing records](live.json).
+
+The table reports correct repairs per warm minute. Admission includes preparing suffixes, packed GPU prefill and any predictor seeding. Decode includes verification and worker drain. Both columns are cumulative seconds. Return measures seconds from simulated tool readiness through the first generated step. Gap is the largest within-turn step interval. Reads count restored sessions. Early counts transitions that began while another session in the same bank was still on the preceding turn. Group runs record only group maxima. The two group controls were rerun in this sweep.
+
+| C | Mode | Repairs/min | Admission | Decode | Return p95 | Return max | Gap max | Reads | Early |
+|---:|:---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | plainLive | 144.6 | 6.32 | 3.05 | 1.11 | 1.12 | 0.60 | 7 | 11 |
+| 8 | aneLiveRoute | 137.1 | 6.44 | 3.30 | 1.15 | 1.23 | 0.69 | 7 | 13 |
+| 16 | plainLive | 132.0 | 15.20 | 6.22 | 2.07 | 2.07 | 1.38 | 4 | 39 |
+| 16 | aneLiveRoute | 132.3 | 15.44 | 5.84 | 2.27 | 2.27 | 1.38 | 4 | 45 |
+| 32 | plainGroup | 168.8 | 24.27 | 8.76 | — | 4.58 | 1.06 | 12 | — |
+| 32 | plainLive | 160.0 | 27.45 | 8.12 | 3.28 | 3.34 | 1.18 | 4 | 103 |
+| 32 | aneLiveRoute | 149.2 | 29.28 | 8.86 | 4.75 | 4.77 | 1.25 | 4 | 97 |
+| 32 | aneGroup | 149.6 | 28.46 | 8.64 | — | 5.38 | 1.39 | 12 | — |
+| 32 | aneLive | 146.0 | 30.39 | 8.59 | 4.78 | 4.88 | 0.96 | 4 | 88 |
+| 32 | metalLive | 142.3 | 32.25 | 7.79 | 5.10 | 5.13 | 1.27 | 4 | 87 |
+
+At C=32, 103 of 160 possible GPU-only turn transitions overlapped a peer's preceding turn. The longest tool return fell 27% from 4.58 to 3.34 s while throughput fell 5.2%. Admission cost rose 3.17 s despite eight fewer restores. GPU-only decode took 0.64 s less. In the routed comparison the maximum return fell from 5.38 to 4.77 s with nearly flat throughput. Individual stops change the amount of post-newline work and the timing of subsequent arrivals. These comparisons capture the whole scheduling change.
+
+The C=32 live router selected Core AI for 164 of 192 turns. Twenty ticks combined ordinary and worker-assisted streams. The GPU accepted 575 of 611 proposals (94.1%). Active requests filled 48.4% of the fixed worker slots, rising to 53.6% with always-on drafting. The routed run spent 29.28 of 38.62 s in admission and 8.86 s decoding. The longest queue including restore was 4.02 s. The always-on worker had a smaller maximum step gap than plain live GPU decode, but a longer tool return and lower throughput. At C=8 the route never triggered. That timing difference cannot be attributed to ANE compute.
+
+For the next comparison, hold arrivals fixed and test whether packing more ready suffixes together cuts admission cost without delaying active streams. The CPU already schedules reads and the GPU already compacts active rows. A variable-width predictor would address idle worker slots, but even a perfect predictor would leave GPU prefill work.
+
+At C=16 the router selected 75 of 96 turns. Decode took 0.38 s less and admission took 0.24 s more. The two rates were within 0.3%, too close to rank from single runs. At C=32 native Metal drafting had the shortest decode time and the longest admission time.
+
+All 720 repeated repair attempts passed. Each pair of stripped first lines matched its same-concurrency GPU reference. All 62 restores passed token-history checks. The CPU staged 34 reads ahead of use. Temporary payload writes totaled 18.72 GB. This experiment used eight arithmetic templates and an 8,192-token shared source prefix. It measures neither open-ended coding quality nor independent memory bandwidth. Each configuration ran once in the order in [live.sh](live.sh). Core AI placement was requested and individual operations were not hardware profiled.

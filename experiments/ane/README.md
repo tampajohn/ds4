@@ -245,3 +245,25 @@ The warm timer starts after prefix cloning and ends after both groups complete. 
 
 
 The bulk control sets DS4_FLOW_BULK=1 at C=32. The scheduler still alternates groups but always admits eight suffixes at a time. It compares the router with ordinary GPU decoding under the same forced evictions, then repeats the routed case with DS4_FLOW_ROLL=1. The 100 ms route and 85 ms pacing thresholds are experimental settings. The ordinary, Metal draft, Core AI and routed arms all pay for the same number of evictions. Payload bytes vary because predictor-enabled sessions carry extra state. No network or MCP service is involved.
+
+## Per-request admission
+
+Set `DS4_LIVE=1` for the benchmark. Use the corrected residual pipeline assets and the same packed repair setup as above. Run from the repository root. The matrix generates multiple GiB of temporary checkpoint writes. The last command replays the checked-in fixture without launching inference.
+
+```sh
+make -j4 -f experiments/ane/Makefile all ane-bench test-qwen4-mtp-policy
+python3 experiments/ane/repairs.py build ../ane-ds4
+sh experiments/ane/live.sh
+python3 experiments/ane/live_report.py ../ane-ds4 > ../ane-ds4/live.json
+python3 -m unittest discover -s experiments/ane -p 'test_*.py'
+```
+
+Each of C sessions starts ready and works through three independent two-turn tickets. Lookup ends on the first newline or ten steps. A simulated tool returns 150 ms later. The repair ends on the first newline or 24 steps. The next ticket is immediately eligible. Every turn appends a padded 128-token suffix. The workload is closed loop, so faster answers can change future arrival times.
+
+Each tick admits the oldest ready turns, breaking ties by session ID. The cap is min(C/2, 8), reduced to four when requests are active and the previous decode phase exceeded 85 ms. Even a single ready turn can enter. All active requests, including those just admitted, take one step that tick. One step generates one or two tokens. The GPU still executes the entire target, including suffix prefill and draft verification. The routed arm chooses the Core AI predictor for a new turn if the previous tick spent at least 100 ms decoding across both banks. That choice lasts until the turn ends. The group control uses its earlier per-group estimate.
+
+Two physical banks retain stable predictor cache addresses. Metal compacts the active rows for each bank and mode. The worker sees fixed shapes with unused inputs cleared. Replies go only to the active slots and drain before new admissions. The CPU selects work and can stage one checkpoint read per bank. Each bank keeps up to C/2 minus two suspended lookups in RAM and spills the oldest excess sessions. The restore path checks the full token history. Staged payloads use extra RAM. The cap controls suspended sessions only.
+
+In `live.json`, trace entries hold tick start in relative seconds and previous decode time in milliseconds. The six consecutive turn records per session contain due, admission start after restore, first step completion, last step completion, largest within-turn step gap (all in seconds), first and last tick (one-based), step count, tokens emitted and worker flag. Packs and decode batch histograms begin at size one. Remapped counts speculative rows whose compact GPU index differs from their bank slot. Early counts transitions that start while a peer in the same bank is still executing the preceding turn number. Group controls retain the earlier two-lane schema. No completion text is exported.
+
+`max_queue_restore` measures the longest tool-ready to admission-start interval, including any restore. `worker_fill` is active worker session steps divided by submitted worker calls times bank width. It measures logical occupancy. It cannot measure accelerator utilization or memory bandwidth.

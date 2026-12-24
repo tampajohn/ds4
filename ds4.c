@@ -88855,7 +88855,7 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
     for (uint32_t t = 0; t < N; t++)
         qwen4_ref_row(m, w->token_embd, (uint64_t)ids[t], g->host_row + (uint64_t)t * E);
 #ifdef DS4_ANE_BENCH
-    if (bench_slots) return count==bench_batch && bench_submit(mem,committed,idx0,g,ids,drafts,parents);
+    if (bench_slots) return bench_submit(count,mem,committed,idx0,g,ids,drafts,parents);
 #endif
     if (!ds4_gpu_tensor_write(g->batch_head_x, 0, g->host_row, (uint64_t)N * E * sizeof(float)) ||
         !glm_graph_begin_commands_if_needed()) return false;
@@ -88950,11 +88950,19 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
     return ok;
 }
 
+/* A live benchmark can drain down to a single verifier row. */
+static int qwen4_min_session_batch(void) {
+#ifdef DS4_ANE_BENCH
+    if (bench_live) return 1;
+#endif
+    return 2;
+}
+
 static bool qwen4_graph_native_session_batch_check(ds4_decode_item *items, int count,
                                                    const ds4_engine *e, bool speculative) {
     const char *env = getenv("DS4_QWEN4_SESSION_BATCH");
     if (!items || !e || (env && env[0] && strcmp(env, "0") == 0) ||
-        count < 2 || count > QWEN4_BATCH_MAX_ROWS || e->ssd_streaming ||
+        count < qwen4_min_session_batch() || count > QWEN4_BATCH_MAX_ROWS || e->ssd_streaming ||
         !e->qwen4_shared_workspace) {
         return false;
     }
@@ -89918,7 +89926,7 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
         }
     }
 #ifdef DS4_HAS_QWEN4_METAL
-    if (count >= 2 && count <= 16 && ds4_session_is_qwen4(items[0].session) && e->glm_mtp &&
+    if (count >= qwen4_min_session_batch() && count <= 16 && ds4_session_is_qwen4(items[0].session) && e->glm_mtp &&
         !e->tp.active && e->backend == DS4_BACKEND_METAL &&
         qwen4_graph_native_session_batch_check(items, count, e, true)) {
         const ds4_model *m = &e->model;
