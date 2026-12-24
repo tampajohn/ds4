@@ -8,13 +8,14 @@ static void fail(const char *what) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 9) fail("model prompt mode cohorts width cycles rows socket");
+    if (argc != 12) fail("model prompt mode cohorts width cycles rows socket qkv out eh");
     const char *mode = argv[3];
     int groups = atoi(argv[4]), width = atoi(argv[5]), steps = atoi(argv[6]);
     int count = groups * width;
     bench_rows = atoi(argv[7]);
     bench_fd = atoi(argv[8]);
     bench_batch = width;
+    for (int i=0;i<3;i++) bench_proj[i]=atoi(argv[9+i]);
     bool plain = strcmp(mode, "plain") == 0;
     bench_profile = strcmp(mode, "profile") == 0;
     bench_force_drafts = !plain && strcmp(mode, "auto") != 0;
@@ -53,7 +54,7 @@ int main(int argc, char **argv) {
     double start = 0;
     for (int step=-2; step<steps; step++) {
         if (step==0) {
-            bench_calls = 0;
+            bench_calls = 0; bench_proj_s = 0; bench_proj_count = 0;
             bench_wait_s = bench_head_s = bench_body_s = 0;
             start = now_sec();
         }
@@ -90,9 +91,9 @@ int main(int argc, char **argv) {
     if (hits>proposed || (bench_force_drafts && bench_calls!=(unsigned)(steps*groups))) fail("draft accounting");
     printf("{\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
            "\"seconds\":%.6f,\"tokens\":%d,\"tps\":%.3f,\"calls\":%u,\"proposed\":%d,\"accepted\":%d,"
-           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"outputs\":[",
+           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"outputs\":[",
            mode,count,width,steps,bench_rows,wall,total,total/wall,bench_calls,proposed,hits,
-           bench_body_s,bench_head_s,bench_wait_s);
+           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count);
     for (int i=0;i<count;i++) {
         printf("%s[",i?",":"");
         for (int k=0;k<length[i];k++) printf("%s%d",k?",":"",out[i][k]);

@@ -88779,7 +88779,11 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
         ds4_gpu_tensor_free(R);
         ds4_gpu_tensor_free(emb);
     }
-    if (ok) ok = qwen4_gemv(g->mid, m, l->nextn_eh_proj, g->part, N * (hc + 1u));
+#ifdef DS4_ANE_BENCH
+    if (ok && bench_proj[2] >= 0) ok = bench_project(g, 2, N, g->part, g->mid);
+    else
+#endif
+        if (ok) ok = qwen4_gemv(g->mid, m, l->nextn_eh_proj, g->part, N * (hc + 1u));
     for (uint32_t t = 0; ok && t < N; t++) {
         ds4_gpu_tensor *proj = ds4_gpu_tensor_view(g->mid, t * proj_bytes, proj_bytes);
         ds4_gpu_tensor *R = ds4_gpu_tensor_view(g->R, t * row_bytes, row_bytes);
@@ -88788,13 +88792,21 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
         ds4_gpu_tensor_free(proj);
     }
     if (ok) ok = qwen4_graph_hc_mix(g, m, l->hc_attn_norm, l->hc_attn_down, l->hc_attn_up, l->hc_attn_inject, N);
-    if (ok) ok = qwen4_gemv(g->qg, m, l->attn_q, g->mixed, N) &&
+#ifdef DS4_ANE_BENCH
+    if (ok && bench_proj[0] >= 0) ok = bench_project(g, 0, N, g->mixed, g->qg);
+    else
+#endif
+        if (ok) ok = qwen4_gemv(g->qg, m, l->attn_q, g->mixed, N) &&
                  qwen4_gemv(g->kp, m, l->attn_k, g->mixed, N) &&
                  qwen4_gemv(g->vp, m, l->attn_v, g->mixed, N) &&
                  qwen4_gemv(g->iq, m, l->indexer_q_proj, g->mixed, N) &&
-                 qwen4_gemv(g->ik, m, l->indexer_k_proj, g->mixed, N) &&
-                 qwen4_batch_attention_entries(arows, N, g, m, l, il) &&
-                 qwen4_gemv(g->blk, m, l->attn_output, g->attn_o, N);
+                 qwen4_gemv(g->ik, m, l->indexer_k_proj, g->mixed, N);
+    if (ok) ok = qwen4_batch_attention_entries(arows, N, g, m, l, il);
+#ifdef DS4_ANE_BENCH
+    if (ok && bench_proj[1] >= 0) ok = bench_project(g, 1, N, g->attn_o, g->blk);
+    else
+#endif
+        if (ok) ok = qwen4_gemv(g->blk, m, l->attn_output, g->attn_o, N);
     if (ok) ok = ds4_gpu_qwen4_hc_combine_tensor(g->R, g->blk, g->inj, N, E, hc) != 0;
     if (ok) ok = qwen4_graph_hc_mix(g, m, l->hc_ffn_norm, l->hc_ffn_down, l->hc_ffn_up, l->hc_ffn_inject, N);
     if (ok) ok = qwen4_graph_moe(g, m, l, il, N);

@@ -44,6 +44,25 @@ try:
     t = time.perf_counter()
     time.sleep(2)
     finish("idle", t)
+    if "--project" in sys.argv:
+        import socket
+
+        from run import SHAPES, projection
+
+        for name in ("qkv", "out", "ehdiag"):
+            cols, widths = SHAPES["eh" if name == "ehdiag" else name]
+            n = 16 * (5 if name == "ehdiag" else 1)
+            x = bytes(n * cols * 4)
+            size = n * sum(widths) * 4
+            with projection(d, 8, name) as worker:
+                t = time.perf_counter()
+                while time.perf_counter() - t < 2:
+                    worker.sendall(x)
+                    y = worker.recv(size, socket.MSG_WAITALL)
+                    if len(y) != size:
+                        raise RuntimeError(name)
+                finish(name, t)
+        sys.exit(0)
     for b in (4, 8, 16):
         worker = subprocess.Popen(
             [d / "head", d / f"draft-{b}.aimodel", str(b), "32768"],

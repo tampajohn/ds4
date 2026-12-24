@@ -25,3 +25,7 @@ ane-bench: $(ANE_DIR)/mixed
 $(ANE_DIR)/mixed: experiments/ane/mixed.c ds4.h $(CORE_OBJS)
 	mkdir -p $(ANE_DIR)
 	$(CC) $(CFLAGS) -I. -o $@ $< $(CORE_OBJS) $(METAL_LDLIBS)
+ane-bench: $(ANE_DIR)/project
+$(ANE_DIR)/project: experiments/ane/project.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O $< -o $@

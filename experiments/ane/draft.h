@@ -4,9 +4,9 @@ static bool bench_force_drafts, bench_pending[2], bench_profile;
 static unsigned bench_calls;
 static double bench_body_s, bench_head_s, bench_wait_s, bench_started;
 
-static bool bench_transfer(void *buf, size_t n, bool send) {
+static bool bench_transfer(int fd, void *buf, size_t n, bool send) {
     while (n) {
-        ssize_t r = send ? write(bench_fd, buf, n) : read(bench_fd, buf, n);
+        ssize_t r = send ? write(fd, buf, n) : read(fd, buf, n);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) return false;
         n -= r;
@@ -19,7 +19,7 @@ static bool bench_collect(ds4_decode_item *items) {
     if (!bench_pending[bench_cohort]) return true;
     const double start = now_sec();
     int32_t token[16];
-    if (!bench_transfer(token, bench_batch * sizeof(int32_t), false)) return false;
+    if (!bench_transfer(bench_fd, token, bench_batch * sizeof(int32_t), false)) return false;
     for (int i = 0; i < bench_batch; i++) {
         ds4_session *s = items[i].session;
         if (token[i] < 0 || token[i] >= bench_rows || !s->glm_mtp_have || s->glm_mtp_draft != -1)
@@ -47,7 +47,7 @@ static bool bench_draft_head(ds4_qwen4_gpu_graph *g, const ds4_model *m, const d
         size_t bytes = count * 2048 * sizeof(float);
         if (bench_pending[bench_cohort] ||
             !ds4_gpu_tensor_read(g->batch_head_x, 0, x, bytes) ||
-            !bench_transfer(x, bytes, true)) return false;
+            !bench_transfer(bench_fd, x, bytes, true)) return false;
         /* No placeholder may be consumed. The runner collects in FIFO order
          * before the next visit to this cohort or before destroying it. */
         for (int i = 0; i < count; i++) drafts[i] = -1;
@@ -72,4 +72,32 @@ static bool bench_draft_head(ds4_qwen4_gpu_graph *g, const ds4_model *m, const d
     }
     bench_head_s += now_sec() - t;
     return true;
+}
+
+static int bench_proj[3];
+static unsigned bench_proj_count;
+static double bench_proj_s;
+
+/* Each enabled boundary replaces the Metal GEMVs. Pad the first, single-row
+ * verification cycle to the same shape as steady-state two-row verification. */
+static bool bench_project(ds4_qwen4_gpu_graph *g, int k, uint32_t n,
+                          ds4_gpu_tensor *src, ds4_gpu_tensor *dst) {
+    static float buf[32 * 5 * 4096];
+    const int widths[] = {8192,512,512,512,128};
+    ds4_gpu_tensor *targets[] = {dst,g->kp,g->vp,g->iq,g->ik};
+    const int rows = 2 * bench_batch, fd = bench_proj[k];
+    const size_t pitch = sizeof(float) * (k ? 4096 : 2048) * (k==2 ? 5 : 1);
+    if (DS4_N_HC!=4 || !n || n>(uint32_t)rows || rows>32 || !ds4_gpu_end_commands()) return false;
+    const double t = now_sec();
+    memset((char *)buf+n*pitch,0,(rows-n)*pitch);
+    if (!ds4_gpu_tensor_read(src,0,buf,n*pitch) ||
+        !bench_transfer(fd,buf,rows*pitch,true)) return false;
+    for (int i=0;i<(k ? 1 : 5);i++) {
+        size_t bytes = sizeof(float) * (k ? (k==2 ? 10240 : 2048) : widths[i]);
+        if (!bench_transfer(fd,buf,rows*bytes,false) ||
+            !ds4_gpu_tensor_write(targets[i],0,buf,n*bytes)) return false;
+    }
+    bench_proj_count++;
+    bench_proj_s += now_sec()-t;
+    return glm_graph_begin_commands_if_needed();
 }

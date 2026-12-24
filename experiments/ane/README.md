@@ -66,3 +66,17 @@ python3 "$p/report.py" "$a" >"$a/summary.json"
 ```
 
 Use a POSIX shell for this block. The scripts run a local benchmark only. They do not change serving defaults or require client changes.
+
+## Draft transformer offload
+
+Build the workers and export the draft heads above, then run the following from the repository root with the exact Q4_K-Routed-BF16 bundle. The projection exporter uses fixed BF16 tensor offsets for this file. Use the coreai-torch environment for project.py. The comparison requires macmon.
+
+```sh
+python3 experiments/ane/project.py ds4flash.gguf ../ane-ds4
+python3 experiments/ane/run.py --mode ane --project corrected --width 4 --cycles 24
+sh experiments/ane/compare.sh
+```
+
+The optional --project flag changes the last MTP block only. The default is none. The qkv worker computes query/gate, key, value and both indexer projections together. The out worker maps attention outputs back to hidden states. The eh worker maps the concatenated token and hidden state inputs for five streams per row. Use all for all seven matrices at per-channel INT4. Use ehdiag or corrected for the single input projection or all seven with diagonal correction. The latter preserves the diagonal of the hidden-state half of nextn.eh_proj in FP16, zeros it before estimating INT4 scales and adds the diagonal contribution in the Core AI graph.
+
+Each active worker replaces its corresponding Metal operations. Unlike the asynchronous vocabulary worker, the three transformer boundaries block on dependent results. Each ends the current Metal command buffer and exchanges padded, packed FP32 tensors over a local socket. The Swift worker converts to FP16. Attention, cache updates, stream mixing, expert routing, experts and full target verification stay on Metal. The projection_s timer includes socket I/O, conversion, execution and tensor transfers after draining Metal. It excludes the cost of draining Metal and cannot isolate device time. See [results](RESULTS.md).
