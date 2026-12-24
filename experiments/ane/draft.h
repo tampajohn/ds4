@@ -15,11 +15,20 @@ static bool bench_transfer(int fd, void *buf, size_t n, bool send) {
     return true;
 }
 
+static unsigned char *bench_slots;
+static double verify_start[2],verify_end[2],worker_time,overlap;
 static bool bench_collect(ds4_decode_item *items) {
     if (!bench_pending[bench_cohort]) return true;
     const double start = now_sec();
     int32_t token[16];
     if (!bench_transfer(bench_fd, token, bench_batch * sizeof(int32_t), false)) return false;
+    if (bench_slots) {
+        double times[2];
+        if (!bench_transfer(bench_fd,times,sizeof(times),false) || times[1]<times[0]) return false;
+        int other=1-bench_cohort;
+        worker_time+=times[1]-times[0];
+        overlap+=fmax(0.0,fmin(times[1],verify_end[other])-fmax(times[0],verify_start[other]));
+    }
     for (int i = 0; i < bench_batch; i++) {
         ds4_session *s = items[i].session;
         if (token[i] < 0 || token[i] >= bench_rows || !s->glm_mtp_have || s->glm_mtp_draft != -1)
@@ -100,4 +109,56 @@ static bool bench_project(ds4_qwen4_gpu_graph *g, int k, uint32_t n,
     bench_proj_count++;
     bench_proj_s += now_sec()-t;
     return glm_graph_begin_commands_if_needed();
+}
+
+/* Two fixed slots, owned by the producer until notification and by the
+ * worker until the entire cohort's response has arrived. The worker owns
+ * the MTP KV history after the initial 128-token Metal prefill. */
+#define SLOT_BYTES (8u << 20)
+
+static uint32_t bench_next[2][16];
+
+static bool bench_submit(qwen4_batch_member *mem, const uint32_t *committed,
+                         const uint32_t *pos, ds4_qwen4_gpu_graph *g,
+                         int32_t *ids, int *drafts, const int *parents) {
+    const double t=now_sec();
+    const unsigned char slot=bench_cohort;
+    if (bench_pending[slot] || DS4_N_HC!=4 || DS4_N_EMBD!=2048 || DS4_N_LAYER!=41) return false;
+    unsigned char *p=bench_slots+slot*SLOT_BYTES;
+    int32_t *meta=(int32_t *)p;
+    float *src=(float *)(p+4096);
+    for (int i=0;i<bench_batch;i++) {
+        ds4_qwen4_gpu_graph *r=&mem[i].session->qwen4_graph;
+        if (!committed[i] || committed[i]>mem[i].n || pos[i]+committed[i]>192) return false;
+        if (!bench_next[slot][i]) {
+            unsigned char *kv=p+(2u<<20)+i*262144;
+            if (pos[i]!=128 ||
+                !ds4_gpu_tensor_read(r->layer_k_cache[40],0,kv,131072) ||
+                !ds4_gpu_tensor_read(r->layer_v_cache[40],0,kv+131072,131072)) return false;
+        } else if (bench_next[slot][i]!=pos[i]) return false;
+        meta[2*i]=pos[i];
+        meta[2*i+1]=committed[i];
+        for (uint32_t j=0;j<committed[i];j++) {
+            uint32_t row=mem[i].row0+j;
+            float *x=src+(i*2+j)*10304;
+            if (ids[row]<0 || ids[row]>=(int)DS4_N_VOCAB) return false;
+            memcpy(x,g->host_row+row*2048,2048*sizeof(float));
+            if (!ds4_gpu_tensor_read(g->R,row*8192*sizeof(float),x+2048,8192*sizeof(float))) return false;
+            for (int k=0;k<32;k++) {
+                double theta=(pos[i]+j)*(double)g_qwen4_rope_freq[k];
+                x[10240+k]=cos(theta)*g_qwen4_rope_mscale;
+                x[10272+k]=sin(theta)*g_qwen4_rope_mscale;
+            }
+        }
+        drafts[i]=-1;
+        bench_next[slot][i]=r->mtp_pos=pos[i]+committed[i];
+        r->mtp_last_rows=0;
+        r->mtp_tail_cached=true;
+        r->mtp_tail_next_token=parents[i];
+    }
+    if (!bench_transfer(bench_fd,(void *)&slot,1,true)) return false;
+    bench_pending[slot]=true;
+    bench_calls++;
+    bench_head_s+=now_sec()-t;
+    return true;
 }

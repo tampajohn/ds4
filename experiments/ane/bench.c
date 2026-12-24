@@ -8,13 +8,20 @@ static void fail(const char *what) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 12) fail("model prompt mode cohorts width cycles rows socket qkv out eh");
+    if (argc != 13) fail("model prompt mode cohorts width cycles rows socket qkv out eh shared_fd");
     const char *mode = argv[3];
     int groups = atoi(argv[4]), width = atoi(argv[5]), steps = atoi(argv[6]);
     int count = groups * width;
+    bool serial=getenv("DS4_BENCH_SERIAL")!=NULL;
     bench_rows = atoi(argv[7]);
     bench_fd = atoi(argv[8]);
     bench_batch = width;
+    int shared_fd=atoi(argv[12]);
+    if (shared_fd>=0) {
+        if (strcmp(mode,"ane") || steps>30 || bench_rows!=32768) fail("pipeline configuration");
+        bench_slots=mmap(NULL,2*SLOT_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,shared_fd,0);
+        if (bench_slots==MAP_FAILED) fail("shared slots");
+    }
     for (int i=0;i<3;i++) bench_proj[i]=atoi(argv[9+i]);
     bool plain = strcmp(mode, "plain") == 0;
     bench_profile = strcmp(mode, "profile") == 0;
@@ -54,6 +61,7 @@ int main(int argc, char **argv) {
     double start = 0;
     for (int step=-2; step<steps; step++) {
         if (step==0) {
+            worker_time=overlap=0;
             bench_calls = 0; bench_proj_s = 0; bench_proj_count = 0;
             bench_wait_s = bench_head_s = bench_body_s = 0;
             start = now_sec();
@@ -73,6 +81,7 @@ int main(int argc, char **argv) {
                 if (ds4_sessions_eval_batch(batch,width,err,sizeof(err))) fail(err);
                 for (int i=0;i<width;i++) { n[i]=1; accepted[i][0]=batch[i].token; }
             } else if (ds4_sessions_eval_batch_speculative_argmax(batch,width,accepted,n,err,sizeof(err))) fail(err);
+            if (serial && !bench_collect(batch)) fail("serial drain");
             for (int i=0;i<width;i++) {
                 int row=j*width+i;
                 if (n[i]<1 || n[i]>2 || accepted[i][0]!=batch[i].token) fail("invalid commit");
@@ -91,9 +100,9 @@ int main(int argc, char **argv) {
     if (hits>proposed || (bench_force_drafts && bench_calls!=(unsigned)(steps*groups))) fail("draft accounting");
     printf("{\"mode\":\"%s\",\"c\":%d,\"width\":%d,\"cycles\":%d,\"rows\":%d,"
            "\"seconds\":%.6f,\"tokens\":%d,\"tps\":%.3f,\"calls\":%u,\"proposed\":%d,\"accepted\":%d,"
-           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"outputs\":[",
+           "\"body_s\":%.6f,\"head_s\":%.6f,\"wait_s\":%.6f,\"projection_s\":%.6f,\"projection_calls\":%u,\"worker_s\":%.6f,\"overlap_s\":%.6f,\"serial\":%d,\"outputs\":[",
            mode,count,width,steps,bench_rows,wall,total,total/wall,bench_calls,proposed,hits,
-           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count);
+           bench_body_s,bench_head_s,bench_wait_s,bench_proj_s,bench_proj_count,worker_time,overlap,serial);
     for (int i=0;i<count;i++) {
         printf("%s[",i?",":"");
         for (int k=0;k<length[i];k++) printf("%s%d",k?",":"",out[i][k]);

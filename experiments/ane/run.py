@@ -4,6 +4,7 @@ import argparse
 import json
 import socket
 import subprocess
+import tempfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -58,6 +59,15 @@ def run(args):
     worker = None
     parent, child = socket.socketpair()
     with parent, child, ExitStack() as stack:
+        shared_fd = -1
+        if args.pipeline:
+            if mode != "ane" or args.project != "none" or args.cycles > 30:
+                raise ValueError(
+                    "pipeline requires --mode ane, no --project and <=30 cycles"
+                )
+            shared = stack.enter_context(tempfile.TemporaryFile())
+            shared.truncate(16 << 20)
+            shared_fd = shared.fileno()
         fds = [
             stack.enter_context(
                 projection(
@@ -73,7 +83,14 @@ def run(args):
             else -1
             for name in SHAPES
         ]
-        if mode == "ane":
+        if args.pipeline:
+            worker = subprocess.Popen(
+                [d / "pipeline", d, str(batch), str(shared_fd)],
+                stdin=child,
+                stdout=child,
+                pass_fds=(shared_fd,),
+            )
+        elif mode == "ane":
             worker = subprocess.Popen(
                 [d / "head", d / f"draft-{batch}.aimodel", str(batch), str(rows)],
                 stdin=child,
@@ -83,8 +100,9 @@ def run(args):
         try:
             if worker:
                 # Compile and warm up before launching the target.
-                parent.sendall(bytes(batch * 2048 * 4))
-                if len(parent.recv(batch * 4, socket.MSG_WAITALL)) != batch * 4:
+                parent.sendall(bytes(1 if args.pipeline else batch * 2048 * 4))
+                size = batch * 4 + (16 if args.pipeline else 0)
+                if len(parent.recv(size, socket.MSG_WAITALL)) != size:
                     raise RuntimeError("Core AI failed to initialize")
             fd = parent.fileno() if worker else -1
             cmd = [
@@ -98,11 +116,12 @@ def run(args):
                 str(rows),
                 str(fd),
                 *map(str, fds),
+                str(shared_fd),
             ]
             proc = subprocess.run(
                 cmd,
                 stdout=subprocess.PIPE,
-                pass_fds=tuple(f for f in [fd, *fds] if f >= 0),
+                pass_fds=tuple(f for f in [fd, *fds, shared_fd] if f >= 0),
                 check=True,
                 timeout=600,
             )
@@ -111,7 +130,7 @@ def run(args):
                 result["c"] == c
                 and result["tokens"] == args.cycles * c + result["accepted"]
             )
-            result["project"] = args.project
+            result["project"] = "pipeline" if args.pipeline else args.project
             assert result["projection_calls"] == result["calls"] * sum(
                 f >= 0 for f in fds
             )
@@ -135,7 +154,7 @@ if __name__ == "__main__":
     )
     p.add_argument("--width", type=int, choices=(4, 8, 16), default=8)
     p.add_argument("--groups", type=int, choices=(1, 2), default=2)
-    p.add_argument("--cycles", type=int, choices=range(1, 257), metavar="N", default=32)
+    p.add_argument("--cycles", type=int, choices=range(1, 257), metavar="N")
     p.add_argument("--rows", type=int, choices=(32768, 98304, 248320), default=32768)
     p.add_argument("--output", type=Path)
     p.add_argument(
@@ -143,4 +162,8 @@ if __name__ == "__main__":
         choices=["none", "all", "corrected", "ehdiag", *SHAPES],
         default="none",
     )
-    run(p.parse_args())
+    p.add_argument("--pipeline", action="store_true")
+    args = p.parse_args()
+    if args.cycles is None:
+        args.cycles = 24 if args.pipeline else 32
+    run(args)

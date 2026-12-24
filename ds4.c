@@ -88761,6 +88761,9 @@ static bool qwen4_batch_mtp_drafts(qwen4_batch_member *mem, int count, const uin
     }
     for (uint32_t t = 0; t < N; t++)
         qwen4_ref_row(m, w->token_embd, (uint64_t)ids[t], g->host_row + (uint64_t)t * E);
+#ifdef DS4_ANE_BENCH
+    if (bench_slots) return count==bench_batch && bench_submit(mem,committed,idx0,g,ids,drafts,parents);
+#endif
     if (!ds4_gpu_tensor_write(g->batch_head_x, 0, g->host_row, (uint64_t)N * E * sizeof(float)) ||
         !glm_graph_begin_commands_if_needed()) return false;
     /* The trunk's MoE scratch is idle here. Reuse it for predictor inputs
@@ -89860,9 +89863,15 @@ int ds4_sessions_eval_batch_speculative_argmax(ds4_decode_item *items, int count
             N += mem[i].n;
         }
         ds4_qwen4_gpu_graph *arena = e->qwen4_shared_workspace;
+#ifdef DS4_ANE_BENCH
+        verify_start[bench_cohort]=now_sec();
+#endif
         bool ok = ds4_gpu_begin_commands() != 0 &&
                   qwen4_graph_encode_native_session_batch_ragged(mem, count, N, arena, m, w);
         if (!ds4_gpu_end_commands()) ok = false;
+#ifdef DS4_ANE_BENCH
+        verify_end[bench_cohort]=now_sec();
+#endif
         for (int i = 0; i < count; i++) {
             ds4_qwen4_gpu_graph *g = &items[i].session->qwen4_graph;
             if (g->snap_after_first) {

@@ -80,3 +80,24 @@ sh experiments/ane/compare.sh
 The optional --project flag changes the last MTP block only. The default is none. The qkv worker computes query/gate, key, value and both indexer projections together. The out worker maps attention outputs back to hidden states. The eh worker maps the concatenated token and hidden state inputs for five streams per row. Use all for all seven matrices at per-channel INT4. Use ehdiag or corrected for the single input projection or all seven with diagonal correction. The latter preserves the diagonal of the hidden-state half of nextn.eh_proj in FP16, zeros it before estimating INT4 scales and adds the diagonal contribution in the Core AI graph.
 
 Each active worker replaces its corresponding Metal operations. Unlike the asynchronous vocabulary worker, the three transformer boundaries block on dependent results. Each ends the current Metal command buffer and exchanges padded, packed FP32 tensors over a local socket. The Swift worker converts to FP16. Attention, cache updates, stream mixing, expert routing, experts and full target verification stay on Metal. The projection_s timer includes socket I/O, conversion, execution and tensor transfers after draining Metal. It excludes the cost of draining Metal and cannot isolate device time. See [results](RESULTS.md).
+
+## Independent draft worker
+
+The pipeline experiment moves the entire post-prefill MTP step to a Swift Core AI worker. Use the same head assets as above, gguf 0.19.0 and coreai-torch 0.4.4 in the conversion environment. Run from the repository root with the Q4_K-Routed-BF16 bundle. Allow about 0.5 GiB for additional model packages plus compiler caches. Use a fresh output directory for exports.
+
+```sh
+make -j4 -f experiments/ane/Makefile ane-bench all test-qwen4-mtp-policy
+python3 experiments/ane/predict.py ds4flash.gguf ../ane-ds4 experts core
+python3 experiments/ane/run.py --mode ane --pipeline --width 8 --cycles 24
+# Full comparison, including the isolated macmon probe and second quantization pass
+sh experiments/ane/pipeline.sh
+sh experiments/ane/residual.sh
+```
+
+The benchmark fixes the text prefix at 128 tokens. The verifier initializes the prompt state on Metal and finishes the prompt boundary with the first known parent. At the first submission the worker receives the native MTP K/V prefix. Subsequent submissions carry only committed trunk streams, embedding lookups, rotary coefficients and positions. Two persistent 8 MiB slots are mapped from one temporary file. The producer notifies the worker with a one-byte slot ID over a socket. It reads candidate IDs and timing before any slot reuse. The worker keeps one KV array per cohort and appends both rows on acceptance or just the first on rejection. No draft cache is returned to Metal. Stay in this mode for the entire run. The engine cannot resume native MTP midway using its stale draft cache.
+
+The graphs use 16 padded sessions and two possible committed rows per session. Only the last committed row needs attention output and expert evaluation. The 192-token cache covers at most 30 timed cycles plus two warmup cycles. It is below the 2,048-token indexer threshold. No sparse selection or multimodal positions are implemented. The router selects eight experts and normalizes over those eight. Sixteen fixed banks of sixteen experts execute all gate and up projections, with unselected activations masked before the combined down projection. This trades extra arithmetic for static shapes. The shared expert runs separately. The worker reduces block winners from the same 32,768-token draft shortlist. DS4 always verifies against its full vocabulary.
+
+The optional residual export adds a second INT4 matrix approximating the quantization residual for dense projections. Routed expert banks and the vocabulary head retain single INT4 weights. Router, injection, normalization and diagonal correction use FP16. All Core AI models request the Neural Engine. Host work still includes tensor packing, KV updates and the final comparison of block winners. Memory mapping avoids tensor payloads on the socket. Format conversion and local tensor copies remain.
+
+Use DS4_BENCH_SERIAL=1 to wait immediately on each cohort. The normal two-cohort runner waits before reuse and drains at timing boundaries. The worker and verifier report CLOCK_MONOTONIC intervals. The report measures host-side overlap of inference calls with the other cohort's Metal verification interval through command completion. It cannot measure simultaneous device instruction execution. The scripts keep per-session token IDs local and emit a summary in ../ane-ds4/pipeline-results.json.

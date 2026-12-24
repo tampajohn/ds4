@@ -44,6 +44,30 @@ try:
     t = time.perf_counter()
     time.sleep(2)
     finish("idle", t)
+    if "--pipeline" in sys.argv:
+        import tempfile
+
+        with tempfile.TemporaryFile() as f:
+            f.truncate(16 << 20)
+            with subprocess.Popen(
+                [d / "pipeline", d, "16", str(f.fileno())],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                pass_fds=(f.fileno(),),
+            ) as worker:
+                for i in range(3):
+                    worker.stdin.write(bytes(1))
+                    worker.stdin.flush()
+                    if len(worker.stdout.read(80)) != 80:
+                        raise RuntimeError("warmup")
+                t = time.perf_counter()
+                while time.perf_counter() - t < 3:
+                    worker.stdin.write(bytes(1))
+                    worker.stdin.flush()
+                    if len(worker.stdout.read(80)) != 80:
+                        raise RuntimeError("pipeline")
+                finish("pipeline", t)
+        sys.exit(0)
     if "--project" in sys.argv:
         import socket
 

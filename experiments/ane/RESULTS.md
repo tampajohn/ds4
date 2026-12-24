@@ -42,3 +42,33 @@ The extended path replaces seven Metal matrix multiplications at three synchrono
 The input projection was particularly sensitive. In the hidden-state half of its 2,048 × 4,096 matrix, the largest absolute weight was on the diagonal in 97.95% of rows. Per-row INT4 scaling with these outliers cost most of the draft acceptance. Excluding the diagonal from quantization and restoring it with 2,048 FP16 coefficients (4 KiB) raised C=8 acceptance from 34 to 158 for input projection alone and from 27 to 149 with all seven projections. The head-only baseline accepted 162. All comparisons check the common greedy prefix against the Metal shortlist, including warmup. This is a short coding sample with a full target verifier.
 
 Isolated width-8 zero-input loops measured 0.855 W ANE for QKV and indexers, 0.901 W for output and 0.539 W for corrected input versus 0.001 W idle. GPU power stayed within 0.5 W of idle. CPU package activity increased during the loops. These short system-wide readings support ANE use and do not establish end-to-end energy savings.
+
+## Independent predictor on AC power
+
+The independent worker receives the verifier's committed trunk states through two shared mappings of a single temporary file. After Metal seeds the prompt KV cache, one notification starts the entire draft step, including attention, the shared expert, all routed expert banks and shortlisted output scoring. There are no intermediate calls back into DS4. See the [setup and limitations](README.md#independent-draft-worker) and [per-run measurements](pipeline-results.json).
+
+Each arm ran two cohorts for 24 timed cycles on different 128-token slices of DS4 source code. Both the Metal and Core AI arms use the same draft vocabulary prefix, with full-vocabulary Metal verification. The serial arm uses exactly the same worker and waits immediately. Overlap is the share of worker wall time inside the other cohort's Metal verification interval, measured on the host. It includes host work. Throughput is verified tokens/s.
+
+| Sessions | Metal | Core AI head only | Serial worker | Pipelined worker | Overlap | Serial → pipelined wait |
+|---|---:|---:|---:|---:|---:|---:|
+| 8 | 188.3 | 186.6 | 133.4 | 182.8 | 97.0% | 575 → 12 ms |
+| 16 | 292.1 | 242.1 | 214.7 | 273.8 | 95.7% | 608 → 12 ms |
+| 32 | 283.2 | 256.9 | 235.7 | 247.5 | 93.6% | 574 → 14 ms |
+
+Pipelining hid most of the wait. The single-pass INT4 worker lost drafts relative to Metal at every concurrency. At C=16, it completed 48 cohort steps in 2.15 s versus Metal's 2.28 s but accepted 204 versus 283 proposals. Fewer tokens per step outweighed the saved time.
+
+The isolated worker with zero inputs measured 1.62 W ANE and 2.29 W GPU compared with 0.001 W and 1.97 W idle over 13 system-wide macmon samples per arm. This supports ANE activity. It cannot establish exclusive placement of every operator, physically independent memory bandwidth or energy savings.
+
+### Recovering acceptance
+
+A second sweep used two INT4 matrices for each dense projection, with one approximating the first matrix's quantization error. The 256 routed experts and shortlisted output head kept their original INT4 graphs. Each row below was measured in order with a new Metal control between two corrected runs. Machine throughput changed considerably between sweeps. Compare within a row and treat small differences as inconclusive.
+
+| Sessions | Corrected run 1 | Metal control | Corrected run 2 | Accepted, single → corrected → Metal |
+|---|---:|---:|---:|---|
+| 8 | 107.8 | 115.6 | 106.5 | 127 → 156 → 164 of 192 |
+| 16 | 175.6 | 177.1 | 186.9 | 204 → 267 → 283 of 384 |
+| 32 | 250.0 | 254.2 | 248.4 | 406 → 541 → 560 of 768 |
+
+The second INT4 pass closed most of the acceptance gap. At C=32 it recovered 135 of the 154 lost accepts. Worker overlap was 93.9–97.0% across the corrected runs. The isolated corrected worker drew 1.64 W ANE versus 0.001 W idle, with GPU power near 1.92 W in both windows. The pipeline has no consistent throughput advantage over Metal in these runs.
+
+All 21 runs matched the Metal shortlist control over each session's common greedy prefix including warmup. The serial and pipelined single-pass arms matched through their entire outputs, as did the two corrected arms. This tests the fixed text benchmark only. Sustained long-context serving, sparse attention, randomized arrivals and generated answer quality on agent tasks remain unmeasured.

@@ -29,3 +29,7 @@ ane-bench: $(ANE_DIR)/project
 $(ANE_DIR)/project: experiments/ane/project.swift
 	mkdir -p $(ANE_DIR)
 	xcrun swiftc -O $< -o $@
+ane-bench: $(ANE_DIR)/pipeline
+$(ANE_DIR)/pipeline: experiments/ane/pipeline.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O $< -o $@
