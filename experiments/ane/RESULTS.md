@@ -238,3 +238,46 @@ The router left the worker idle at C=8. At C=32 the first GPU-only turn averaged
 At C=32 the routed run saved 1.05 s against the always-on worker, with 0.96 s of the difference coming from admission. This does not establish an advantage from switching itself. The previous turn's duration includes host work and speculative rounds can generate two tokens, so time per round is an imperfect load signal. Each policy ran once. C=8 ran routed, Core AI, plain. C=32 ran plain, Core AI, routed. Both native Metal controls ran last, C=32 then C=8. Native Metal retained draft rows across turns while Core AI refreshed its 128-row draft window at each turn. These tests do not establish independent memory bandwidth. The fixture exercises arithmetic repairs in resident context, with no claim about broader coding quality.
 
 At C=32 the always-on Core AI arm finished 9.0% more correct repairs per minute than native Metal drafting. Admission accounted for 3.01 s of the 3.28 s difference, despite the worker accepting fewer proposals (851 versus 900 of 992). At C=8 plain Metal was fastest. Prefer testing worker placement on loaded systems with substantial prompt traffic.
+
+## Integrated scheduling under forced checkpoint pressure
+
+[Run protocol](README.md#integrated-scheduling-experiment) and [measurements](flow.json). Two groups advance independently through three two-turn file repair tasks per session. There is a simulated 150 ms tool delay per request. We evict two suspended sessions per group per wave, read one checkpoint ahead and restore its peer on demand. Admission packs shrink from eight to four if a decoding peer's last completed turn averaged over 42.5 ms per step. C=8 uses four per group throughout. In routed runs each group starts with ordinary GPU decoding and uses the Core AI draft worker after a turn averaging at least 50 ms per group step.
+
+The primary rate counts correct repairs per minute, including durability writes, waiting and restoration. The prefix-inclusive column adds the initial prefix build and cloning time. The two latency columns give the longest within-turn pause between decode steps and the longest delay between a tool becoming ready and its group's first decode step finishing. A step can commit two tokens. A worker turn means one group used Core AI for one turn. All target computation remains on Metal.
+
+| Sessions | Policy | ANE turns | Repairs/min | With prefix | Generated tok/s | Admission s | Decode s | Max gap s | Max return s |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | GPU only | 0/12 | 183.0 | 113.1 | 51.3 | 4.23 | 2.55 | 0.50 | 0.91 |
+| 8 | Metal draft | 0/12 | 153.1 | 98.2 | 46.1 | 5.51 | 2.69 | 0.63 | 1.31 |
+| 8 | Core AI draft | 12/12 | 135.4 | 85.4 | 40.3 | 5.69 | 3.71 | 0.72 | 1.17 |
+| 8 | Routed | 0/12 | 174.3 | 109.9 | 48.9 | 4.20 | 2.76 | 0.55 | 0.93 |
+| 16 | GPU only | 0/12 | 100.8 | 75.8 | 31.9 | 17.12 | 10.35 | 1.71 | 3.17 |
+| 16 | Metal draft | 0/12 | 116.9 | 84.8 | 38.6 | 17.12 | 6.32 | 1.84 | 3.20 |
+| 16 | Core AI draft | 12/12 | 124.8 | 89.1 | 40.4 | 15.54 | 6.36 | 1.54 | 3.17 |
+| 16 | Routed | 10/12 | 122.3 | 85.1 | 39.3 | 15.68 | 6.68 | 1.31 | 3.10 |
+| 32 | GPU only | 0/12 | 147.4 | 122.8 | 50.0 | 27.84 | 10.34 | 1.08 | 4.50 |
+| 32 | Metal draft | 0/12 | 133.3 | 108.6 | 47.4 | 33.37 | 8.75 | 1.54 | 5.38 |
+| 32 | Core AI draft | 12/12 | 143.1 | 115.0 | 49.3 | 30.33 | 8.78 | 1.36 | 5.65 |
+| 32 | Routed | 10/12 | 140.2 | 112.6 | 48.2 | 30.76 | 9.07 | 1.20 | 5.64 |
+
+### Fixed packs of eight at C=32
+
+| Sessions | Policy | ANE turns | Repairs/min | With prefix | Generated tok/s | Admission s | Decode s | Max gap s | Max return s |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 32 | GPU only | 0/12 | 126.7 | 103.2 | 42.9 | 32.07 | 12.32 | 2.05 | 4.26 |
+| 32 | Routed | 10/12 | 134.7 | 109.1 | 46.3 | 31.46 | 10.10 | 1.74 | 5.73 |
+| 32 | Routed, deferred replies | 10/12 | 139.0 | 113.0 | 47.8 | 30.55 | 9.64 | 1.65 | 5.46 |
+
+### Interpreting the integrated runs
+
+With variable pack sizes, plain GPU decode led at C=8 and C=32. The Core AI worker led at C=16, at 124.8 correct repairs/min versus 100.8 for plain GPU. The router left it idle at C=8 and enabled it for ten of twelve group turns at both higher loads. C=16 was also where the GPU control spent 10.35 s decoding, virtually identical to the earlier C=32 GPU control's 10.34 s despite generating fewer tokens. Treat this as an observation requiring replication.
+
+At C=32 routing saved 1.27 s of decode time compared with ordinary GPU decoding, but spent 2.91 s more in admission. With the worker always enabled, its draft interval overlapped the other group's target verification window for only 28% of worker time, compared with 92% in the earlier lockstep run. These are host timing windows. Groups can now be in different phases, and waiting for replies every tick also limits overlap. The independent scheduler, forced storage traffic and different termination rules make the earlier workload a separate experiment.
+
+The 12 variable-pack runs used AC power. Orders were routed, plain, Metal draft, Core AI at C=8, then plain, routed, Core AI, Metal draft at C=32, then Metal draft, Core AI, routed, plain at C=16. The fixed-pack controls followed in routed, plain and deferred-reply order. They were run after extracting prompt and decode helpers shared with the earlier repair benchmark. Each configuration ran once. Even the same initial repository prefix took 4.60 to 9.75 seconds to build across the variable-pack trials. Hardware conditions varied enough to rule out a universal routing threshold from these data.
+
+The stress case forces storage traffic even when memory is plentiful. It demonstrates overlapping I/O and checkpoint recovery under a configured limit. It does not measure peak memory saved or predict a normal user's eviction rate. The fixtures still test a narrow set of arithmetic repairs. They cannot establish quality on open-ended coding tasks or latency for a production server.
+
+Across the 15 runs, all 960 repeated ticket attempts passed and matched the first-line tool requests and repairs of the corresponding variable-pack GPU reference. All 180 restores passed the full token-history check. The temporary files carried 55.72 GB of payload in total. They were closed after use. The thread hid an estimated 10.15 s of read time across the runs. This counts time overlapping other work or the simulated tool delay and cannot be interpreted as net throughput gained.
+
+With packs fixed at eight, routing increased correct repairs/min by 6.4% against the matched GPU control. Deferring 36 of 66 worker collections increased measured overlap from 38.9% to 66.6% and reduced decode time from 10.10 to 9.64 s. Admission time also changed by 0.91 s. The fastest C=32 result remained the variable-pack GPU control. Keep both pacing and worker placement selectable and evaluate them against the actual arrival pattern.

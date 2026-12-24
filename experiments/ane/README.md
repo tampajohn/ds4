@@ -212,3 +212,36 @@ DS4_PACK_RAW=1 "$d/schedule" ds4flash.gguf ds4.c 8192
 DS4_PACK_RAW=1 DS4_SPLIT_MOE=1 "$d/schedule" ds4flash.gguf ds4.c 8192
 DS4_PACK_RAW=1 DS4_QWEN4_NO_DENSE_MM_KSPLIT=1 "$d/schedule" ds4flash.gguf ds4.c 8192
 ```
+
+## Integrated scheduling experiment
+
+`DS4_FLOW=1` combines the packed Metal target, optional native or Core AI predictor, CPU scheduling and asynchronous file reads in the repair runner. It is opt-in and leaves server scheduling unchanged. Use the preceding worker setup on Apple silicon, with the model at ds4flash.gguf. The full sweep intentionally forces 180 temporary checkpoint writes across 15 runs. Allow several GiB of free disk space and expect tens of GB of cumulative writes. Only run one benchmark process at a time.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j4 -f "$a/Makefile" all ane-bench test-qwen4-mtp-policy
+python3 "$a/repairs.py" build "$d"
+sh "$a/flow.sh"
+sh "$a/bulk.sh"
+python3 "$a/flow_report.py" "$d" > "$d/flow.json"
+python3 "$a/test_flow.py"
+```
+
+The report generator validates the local runs and strips the generated text. The test checks the committed observations and rejects corrupted accounting or routing. For a single run at C=16 with the predictor available, execute the following from the repository root.
+
+```sh
+DS4_FLOW=1 DS4_PACK=8 DS4_ROUTE_MS=100 DS4_KEEP=6 DS4_AHEAD=1 \
+  sh experiments/ane/job.sh 8 8192 aneExample
+```
+
+Two independent groups of C/2 sessions each process three two-turn tickets per session. Each group stops at its own newline barrier or turn cap. The CPU admits at most one pack per tick, alternates ready groups and runs each fully admitted group once. With a peer decoding, a previous completed peer turn above 42.5 ms per group step reduces the pack size from eight to four. All packs contain 128 new tokens per session. The full target runs on Metal. The worker uses the same corrected Core AI assets and shortlist as the packed repair experiment.
+
+The routed policy starts each group on ordinary decode. It uses the last completed turn's mean group step time, including the final worker collection for each step. Doubling that value estimates a two-group round. At a projected 100 ms or longer the next turn uses the worker. This is a host-time heuristic. Each group decides separately. By default the scheduler drains both replies after every tick. This sacrifices some potential overlap. The rolling variant defers collection until the next step when both groups are still decoding. It drains in submission order before a turn boundary or a new admission, so no pending slot can be reused for prompt seeding. The native Metal control retains its predictor history, while the Core AI worker refreshes its history from each new suffix.
+
+A simulated tool takes 150 ms after a group's file request completes. DS4_KEEP sets a per-group limit on suspended live sessions. The default keeps all of them. The sweep keeps C/2 minus two. Sessions are tied in recency at suspension, so victims rotate with ticket number. The runner writes real payloads to temporary files with F_NOCACHE and fsync, releases the sessions and compares every restored checkpoint token with its saved identity. DS4_AHEAD starts one read per suspension on a background thread, overlapping the second spill or other work. The other file is read on demand. The staged payload consumes RAM. The benchmark bounds live session count, without enforcing a physical memory limit. Each file is closed after restoration. Reduced-logit snapshots here are temporary continuation state for a fresh suffix only. They are never used to sample directly after restore.
+
+The warm timer starts after prefix cloning and ends after both groups complete. It includes spill, wait, load, admission, verification, worker drain and idle time. The reported prefix-inclusive rate also charges prefix creation and cloning. Worker and storage counters can overlap wall time. Gap is the maximum elapsed time between consecutive decode steps of a group during a turn. Return latency runs from the scheduled tool completion to the end of the first decode step on the new turn. It includes queueing and can span multiple packs. Half-integer rounds denote the total number of group steps divided by two. Each group step emits at least one token per member. Generated tokens after the first newline still count toward throughput.
+
+
+The bulk control sets DS4_FLOW_BULK=1 at C=32. The scheduler still alternates groups but always admits eight suffixes at a time. It compares the router with ordinary GPU decoding under the same forced evictions, then repeats the routed case with DS4_FLOW_ROLL=1. The 100 ms route and 85 ms pacing thresholds are experimental settings. The ordinary, Metal draft, Core AI and routed arms all pay for the same number of evictions. Payload bytes vary because predictor-enabled sessions carry extra state. No network or MCP service is involved.

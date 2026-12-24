@@ -18,6 +18,58 @@ static void job_emit(repair_case *j, int turn) {
     for (const unsigned char *p = (const unsigned char *)j->output[turn]; *p; p++)
         printf("%02x", *p);
 }
+static void job_prompt(ds4_engine *e, const repair_case *j, int turn, ds4_tokens *add, ds4_tokens *pad) {
+    char prompt[1600];
+    snprintf(prompt, sizeof(prompt), "%s%s", turn ? "\n# tool result\n" : "\n# maintenance ticket\n",
+             !turn      ? j->query
+             : j->found ? j->source
+                        : "# File not found.\n# No repair submitted.\n");
+
+    ds4_tokenize_text(e, prompt, add);
+    ds4_tokenize_text(e, "\n", pad);
+    if (add->len > 128 || pad->len != 1)
+        fail("task prompt size");
+}
+
+static void job_step(ds4_engine *e, ds4_decode_item *batch, repair_case *cases_wave, int group, int width,
+                     int turn, bool ordinary, int *tokens, int *accepted, int *proposed) {
+    char err[512] = {0};
+    bench_cohort = group;
+    ds4_decode_item *a = batch + group * width;
+    if (!bench_collect(a))
+        fail("job collect");
+    int ids[16][2], n[16];
+    for (int i = 0; i < width; i++) {
+        ds4_session *s = a[i].session;
+        a[i].token = bench_seen[group] ? bench_parent[group][i] : ds4_session_argmax(s);
+        if (!ordinary && s->glm_mtp_have && s->glm_mtp_parent == a[i].token)
+            (*proposed)++;
+    }
+    if (ordinary) {
+        if (ds4_sessions_eval_batch(a, width, err, sizeof(err)))
+            fail(err);
+        for (int i = 0; i < width; i++) {
+            n[i] = 1;
+            ids[i][0] = a[i].token;
+        }
+    } else if (ds4_sessions_eval_batch_speculative_argmax(a, width, ids, n, err, sizeof(err)))
+        fail(err);
+    for (int i = 0; i < width; i++) {
+        char *out = cases_wave[group * width + i].output[turn];
+        for (int k = 0; k < n[i]; k++) {
+            size_t len = 0;
+            char *part = ds4_token_text(e, ids[i][k], &len);
+            if (!part || strlen(out) + len >= 1024)
+                fail("output");
+            memcpy(out + strlen(out), part, len);
+            free(part);
+        }
+        *tokens += n[i];
+        *accepted += n[i] - 1;
+    }
+}
+
+#include "flow.h"
 static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, int count, int width,
                 int context, bool plain) {
     char err[512] = {0};
@@ -72,6 +124,8 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
     double restore = now_sec() - t;
     if (!plain && !bench_seed)
         setenv("DS4_QWEN4_MTP_PREFILL", "on", 1);
+    if (getenv("DS4_FLOW"))
+        return flow(e, opt->context_size, context, width, plain, cases, batch, build, restore);
     int tokens = 0, accepted = 0, proposed = 0;
     double admission = 0, decode = 0, start = now_sec();
     int rounds = 0;
@@ -94,17 +148,8 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
                     fail("job drain");
                 if (pack == 1 && worker && i)
                     seed_from[(i - 1) % 2] = now_sec();
-                char prompt[1600];
-                snprintf(prompt, sizeof(prompt), "%s%s",
-                         turn ? "\n# tool result\n" : "\n# maintenance ticket\n",
-                         !turn      ? j->query
-                         : j->found ? j->source
-                                    : "# File not found.\n# No repair submitted.\n");
-                ds4_tokens add = {0}, full = {0}, pad = {0};
-                ds4_tokenize_text(e, prompt, &add);
-                ds4_tokenize_text(e, "\n", &pad);
-                if (add.len > 128 || pad.len != 1)
-                    fail("task prompt size");
+                ds4_tokens add = {0}, pad = {0}, full = {0};
+                job_prompt(e, j, turn, &add, &pad);
                 ds4_tokens_copy(&full, &s->checkpoint);
                 int old = full.len;
                 for (int k = add.len; k < 128; k++)
@@ -154,39 +199,8 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             for (int step = 0; step < (turn ? 24 : 10); step++) {
                 rounds++;
                 for (int group = 0; group < 2; group++) {
-                    bench_cohort = group;
-                    ds4_decode_item *a = batch + group * width;
-                    if (!bench_collect(a))
-                        fail("job collect");
-                    int ids[16][2], n[16];
-                    for (int i = 0; i < width; i++) {
-                        ds4_session *s = a[i].session;
-                        a[i].token = bench_seen[group] ? bench_parent[group][i] : ds4_session_argmax(s);
-                        if (!ordinary && s->glm_mtp_have && s->glm_mtp_parent == a[i].token)
-                            proposed++;
-                    }
-                    if (ordinary) {
-                        if (ds4_sessions_eval_batch(a, width, err, sizeof(err)))
-                            fail(err);
-                        for (int i = 0; i < width; i++) {
-                            n[i] = 1;
-                            ids[i][0] = a[i].token;
-                        }
-                    } else if (ds4_sessions_eval_batch_speculative_argmax(a, width, ids, n, err, sizeof(err)))
-                        fail(err);
-                    for (int i = 0; i < width; i++) {
-                        char *out = cases_wave[group * width + i].output[turn];
-                        for (int k = 0; k < n[i]; k++) {
-                            size_t len = 0;
-                            char *part = ds4_token_text(e, ids[i][k], &len);
-                            if (!part || strlen(out) + len >= 1024)
-                                fail("output");
-                            memcpy(out + strlen(out), part, len);
-                            free(part);
-                        }
-                        tokens += n[i];
-                        accepted += n[i] - 1;
-                    }
+                    job_step(e, batch, cases_wave, group, width, turn, ordinary, &tokens, &accepted,
+                             &proposed);
                 }
                 int done = 1;
                 for (int i = 0; i < count; i++)
