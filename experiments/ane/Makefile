@@ -49,3 +49,6 @@ ane-bench: $(ANE_DIR)/gdn-worker
 $(ANE_DIR)/gdn-worker: experiments/ane/gdn.swift
 	mkdir -p $(ANE_DIR)
 	xcrun swiftc -O $< -o $@
+$(ANE_DIR)/sme.dylib: experiments/ane/sme.c
+	mkdir -p $(ANE_DIR)
+	xcrun clang -O3 -mcpu=apple-m4 -fblocks -dynamiclib $< -o $@

@@ -351,3 +351,7 @@ Keep the worker opt-in. The experiment demonstrates offloading actual suffix pro
 ## Packed prefill operation profile and independent branch offload
 
 The [operation breakdown, paired controls and repair results](BRANCHES.md) cover 8K and 32K prefixes, all 30 Gated DeltaNet gate projections and all 40 shared experts. The shared expert improved 8K admission time by 5.1% at width eight relative to Metal with the same command boundaries. Its end-to-end rate changed by less than 1.3% at each tested concurrency. Both offload paths changed some greedy continuations and remain opt-in.
+
+## GPU, SME2 and ANE
+
+The [three-engine capacity test](TRIAD.md) covers seven combinations on all 30 DeltaNet gate matrices, single-row GPU streaming under load and concurrent SME2 residual correction. The strongest GPU baseline queued the full set. No repeatable three-engine throughput gain emerged. SME2 correction reduced median projection error from 28.29% to 0.0349%, with an additional 480 MiB of residual weights.

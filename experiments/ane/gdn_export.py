@@ -18,12 +18,12 @@ if mode == "extract":
             f.seek(t.data_offset + 8192 * 2048 * 2)
             (d / f"{i}.bf16").write_bytes(f.read(4096 * 2048 * 2))
     sys.exit()
-if mode != "export":
+if mode not in ("export", "single"):
     raise ValueError(mode)
 import numpy as np
 import torch
 from coreai_torch import TorchConverter, get_decomp_table
-from quant_pair import Pair
+from quant_pair import Linear, Pair
 
 for i in layers:
     w = (
@@ -33,7 +33,13 @@ for i in layers:
         .float()
     )
     assert torch.isfinite(w).all()
+    if mode == "single":
+        mod = Linear(w)
+        residual = w - mod.codes.float() * mod.scale.float()
+        residual.half().numpy().tofile(d / f"{i}.residual")
+    else:
+        mod = Pair(w)
     ep = torch.export.export(
-        Pair(w).eval(), (torch.zeros(128, 2048, dtype=torch.float16),)
+        mod.eval(), (torch.zeros(128, 2048, dtype=torch.float16),)
     ).run_decompositions(get_decomp_table())
     TorchConverter().add_exported_program(ep).to_coreai().save_asset(d / f"{i}.aimodel")

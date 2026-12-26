@@ -326,3 +326,23 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 The last command checks the committed fixtures without model weights. For a subset, use `python3 experiments/ane/gdn_run.py match 32768 shared` for the controlled packs or `python3 experiments/ane/gdn_run.py gate 16 shared` for 32 sessions. The live width argument is half the session count. The mode name `gate` selects offload for the named branch and `gpu` selects its control.
+
+## GPU, SME2 and ANE concurrency
+
+See [measurements and interpretation](TRIAD.md). The benchmark requires an Apple silicon machine exposing SME2 with 512-bit streaming vectors, Xcode with Core AI, macmon, a Python with MLX and NumPy, and the DS4 Qwen4 bundle. The first extraction uses gguf and the two exports use the coreai-torch Python environment. Reuse the GDN exports from the branch study if available. The extra single-INT4 assets and FP16 residuals require roughly 610 MiB. Commands assume the checkout root.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -f "$a/Makefile" "$d/sme.dylib" "$d/gdn-worker"
+otool -tvV "$d/sme.dylib" | grep -E 'smstart|ld1h|fmopa'
+python3 "$a/gdn_export.py" extract ds4flash.gguf "$d/gdn"
+"$COREAI_PYTHON" "$a/gdn_export.py" export "$d/gdn" "$d/gdn"
+"$COREAI_PYTHON" "$a/gdn_export.py" single "$d/gdn" "$d/single"
+"$MLX_PYTHON" "$a/triad.py"
+"$MLX_PYTHON" "$a/triad.py" queued
+python3 "$a/triad_report.py" "$d"
+python3 -m unittest discover -s "$a" -p 'test_*.py'
+```
+
+Each sweep replaces its own local timing file. The second reuses the dispatch count selected by the first. The last command validates the checked-in fixtures. The SME2 kernel and its Python caller assume exactly 128 rows, 2,048 input features and 4,096 output features with prepacked inputs. Do not call the kernel with other shapes.
