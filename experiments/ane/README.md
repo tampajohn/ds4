@@ -346,3 +346,15 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 Each sweep replaces its own local timing file. The second reuses the dispatch count selected by the first. The last command validates the checked-in fixtures. The SME2 kernel and its Python caller assume exactly 128 rows, 2,048 input features and 4,096 output features with prepacked inputs. Do not call the kernel with other shapes.
+
+### Release Rust scheduler
+
+[Paired results and implementation notes](rust/README.md). Use the same assets and MLX Python as above. The native build also requires rustc with Rust 2024 support, Xcode and an MLX distribution with C++ headers, libmlx and mlx.metallib. Allow 2 GiB of temporary space alongside the local bundle. Run from the checkout root.
+
+```sh
+MLX_PYTHON="$MLX_PYTHON" sh experiments/ane/rust/build.sh
+"$MLX_PYTHON" experiments/ane/rust/compare.py
+python3 experiments/ane/rust/report.py ../ane-ds4/compare.json
+```
+
+The driver creates and removes local fixtures, warms both implementations, checks numerical errors, and replaces the local compare.json. It runs three shuffled rounds with paired 1.5-second windows. The release binary uses its current directory for scratch files and expects the driver's prepared fixtures and pipe protocol.
