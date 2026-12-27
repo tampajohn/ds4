@@ -32,8 +32,19 @@ static void live_evict(ds4_decode_item *batch, request_state *req, int count, in
     }
 }
 
+#ifdef DS4_RUST_LIVE
+extern int rs_ready(const double *, int, double, int, int *);
+extern int rs_decode(uint32_t, unsigned, unsigned, int *);
+#endif
+
 // Select only ready work. Unused pack capacity never delays a request.
 static int live_ready(request_state *req, int count, double now, int cap, int *ids) {
+#ifdef DS4_RUST_LIVE
+    double due[32];
+    for (int i = 0; i < count; i++)
+        due[i] = req[i].active ? -1 : req[i].turn == 6 ? -2 : req[i].turns[req[i].turn].due;
+    return rs_ready(due, count, now, cap, ids);
+#else
     int n = 0;
     for (int i = 0; i < count; i++) {
         request_state *r = req + i;
@@ -54,6 +65,7 @@ static int live_ready(request_state *req, int count, double now, int cap, int *i
             n++;
     }
     return n;
+#endif
 }
 static void live_tokens(ds4_engine *e, repair_case *job, int turn, int *storage) {
     ds4_tokens add = {0}, pad = {0};
@@ -138,6 +150,11 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     // three 10-step file lookups and three 24-step repair turns.
     double trace[32 * 3 * (10 + 24)][2];
     ple_pack *p = xcalloc(1, sizeof(*p));
+#ifdef DS4_RUST_LIVE
+    if (!plain || bench_seed || !getenv("DS4_FLOW_BULK") || !getenv("DS4_PLE_EXPERIMENT") ||
+        getenv("DS4_GDN_SOCKET") || count > 32)
+        fail("Rust live requires plain fixed-cap PLE experiment");
+#endif
     ple_open(p);
     if (getenv("DS4_GDN_SOCKET")) {
         if (!plain || p->shared) fail("GDN configuration");
@@ -195,6 +212,12 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
             p->decode_start = begin;
         int stepped = 0;
         bool worker_tick = false, ordinary_tick = false;
+#ifdef DS4_RUST_LIVE
+        uint32_t active = 0;
+        for (int i = 0; i < count; i++)
+            if (req[i].active)
+                active |= UINT32_C(1) << i;
+#endif
         // Compact active sessions separately for each worker bank. Ordinary
         // rows can run while the worker is drafting for the other sessions.
         for (int pass = 0; pass < 2; pass++)
@@ -202,6 +225,15 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                 int map[16], b = 0;
                 ds4_decode_item items[16];
                 bool spec = pass == 0;
+#ifdef DS4_RUST_LIVE
+                if (spec)
+                    continue;
+                b = rs_decode(active, bank, width, map);
+                for (int j = 0; j < b; j++) {
+                    items[j] = batch[map[j]];
+                    items[j].token = req[map[j]].parent;
+                }
+#else
                 for (int j = 0; j < width; j++) {
                     int id = bank * width + j;
                     request_state *r = req + id;
@@ -223,6 +255,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                     }
                     b++;
                 }
+#endif
                 if (!b)
                     continue;
                 bench_cohort = bank;
@@ -319,6 +352,13 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         printf("},");
         munmap(gate.shared, 24u << 20);
     }
+#ifdef DS4_RUST_LIVE
+    printf("\"gather_s\":%.9f,", p->gather);
+    if (p->queue) {
+        rs_close(p->queue);
+        live_project(0, p->shared);
+    }
+#endif
     ple_print(p);
     if (p->shared)
         munmap(p->shared, 48u << 20);

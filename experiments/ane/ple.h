@@ -7,18 +7,44 @@ typedef struct {
     double decode_start, decode_end, wait, prep, copy;
     double events[192][7];
     int calls;
+#ifdef DS4_RUST_LIVE
+    void *queue;
+    double gather;
+#endif
 } ple_pack;
+
+#ifdef DS4_RUST_LIVE
+extern void *rs_open(void);
+extern void rs_submit(void *, const void *, const uint32_t *, int, float *);
+extern void rs_finish(void *, double *);
+extern void rs_close(void *);
+extern void live_open(const char *);
+extern double live_project(int, float *);
+
+double live_time(void) { return now_sec(); }
+bool live_gather(const void *model, const uint32_t *rows, int n, float *planes) {
+    return qwen4_ngram_read(model, rows, n * 128 * DS4_N_PLE_HEADS, planes);
+}
+#endif
 
 static void ple_open(ple_pack *p) {
     if (getenv("DS4_PLE_LOGITS"))
         p->logits = xcalloc(192u * DS4_N_VOCAB, sizeof(float));
     if (!getenv("DS4_PLE_KIND"))
         return;
+#ifdef DS4_RUST_LIVE
+    if (DS4_N_EMBD != 2048 || DS4_N_HC != 4 || DS4_N_PLE_HEADS != 16)
+        fail("Rust PLE shape");
+    live_open(getenv("DS4_PLE_KIND"));
+    p->queue = rs_open();
+    p->shared = mmap(NULL, 48u << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+#else
     if (!getenv("DS4_PLE_SOCKET") || !getenv("DS4_PLE_MAP") || !getenv("DS4_FLOW_BULK") ||
         DS4_N_EMBD != 2048 || DS4_N_HC != 4 || DS4_N_PLE_HEADS != 16)
         fail("PLE settings");
     p->fd = atoi(getenv("DS4_PLE_SOCKET"));
     p->shared = mmap(NULL, 48u << 20, PROT_READ | PROT_WRITE, MAP_SHARED, atoi(getenv("DS4_PLE_MAP")), 0);
+#endif
     if (p->shared == MAP_FAILED)
         fail("PLE map");
 }
@@ -42,10 +68,14 @@ static void ple_prepare(ple_pack *p, ds4_engine *e, request_state *req, repair_c
             qwen4_ple_step(p->tokens[j][t], prev, p->rows + (128 * j + t) * DS4_N_PLE_HEADS);
     }
     if (p->shared) {
+#ifdef DS4_RUST_LIVE
+        rs_submit(p->queue, &e->model, p->rows, n, p->shared);
+#else
         uint8_t b = n;
         if (!qwen4_ngram_read(&e->model, p->rows, n * 128 * DS4_N_PLE_HEADS, p->shared) ||
             !bench_transfer(p->fd, &b, 1, true))
             fail("PLE submit");
+#endif
     }
     p->prep += now_sec() - begin;
 }
@@ -53,9 +83,14 @@ static void ple_prepare(ple_pack *p, ds4_engine *e, request_state *req, repair_c
 static void ple_finish(ple_pack *p, ds4_engine *e, double start) {
     if (!p->shared)
         return;
-    double begin = now_sec(), times[3];
-    if (!bench_transfer(p->fd, times, sizeof(times), false))
+    double begin = now_sec(), times[4];
+#ifdef DS4_RUST_LIVE
+    rs_finish(p->queue, times);
+    p->gather += times[3];
+#else
+    if (!bench_transfer(p->fd, times, 3 * sizeof(double), false))
         fail("PLE response");
+#endif
     double loaded = now_sec();
     if (!(times[0] >= start && times[1] >= times[0] && times[1] <= loaded && times[2] >= 0))
         fail("PLE clock");

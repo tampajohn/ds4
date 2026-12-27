@@ -52,3 +52,14 @@ $(ANE_DIR)/gdn-worker: experiments/ane/gdn.swift
 $(ANE_DIR)/sme.dylib: experiments/ane/sme.c
 	mkdir -p $(ANE_DIR)
 	xcrun clang -O3 -mcpu=apple-m4 -fblocks -dynamiclib $< -o $@
+
+# Opt-in native continuous-batching experiment, separate from the DS4 server.
+LIVE_RUST = experiments/ane/rust
+$(ANE_DIR)/liblive.dylib: $(LIVE_RUST)/live.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O -whole-module-optimization -emit-library $< -o $@ -Xlinker -install_name -Xlinker @rpath/liblive.dylib
+$(ANE_DIR)/libqueue.a: $(LIVE_RUST)/live.rs
+	mkdir -p $(ANE_DIR)
+	MACOSX_DEPLOYMENT_TARGET=$$(sw_vers -productVersion | cut -d. -f1,2) rustc --edition 2024 --crate-type staticlib -C opt-level=3 -C lto=fat -C target-cpu=native -C panic=abort $< -o $@
+$(ANE_DIR)/live-rs: experiments/ane/bench.c $(wildcard experiments/ane/*.h) ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a $(ANE_DIR)/liblive.dylib
+	$(CC) $(CFLAGS) -DDS4_RUST_LIVE -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a -L$(ANE_DIR) -llive -Wl,-rpath,@executable_path $(METAL_LDLIBS)

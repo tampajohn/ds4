@@ -355,3 +355,7 @@ The [operation breakdown, paired controls and repair results](BRANCHES.md) cover
 ## GPU, SME2 and ANE
 
 The [three-engine capacity test](TRIAD.md) covers seven combinations on all 30 DeltaNet gate matrices, single-row GPU streaming under load and concurrent SME2 residual correction. The strongest GPU baseline queued the full set. No repeatable three-engine throughput gain emerged. SME2 correction reduced median projection error from 28.29% to 0.0349%, with an additional 480 MiB of residual weights.
+
+## Rust continuous-batching experiment
+
+The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust prefill queue running n-gram reads and paired INT4 PLE projections through Core AI. Both paths completed all 168 repairs. The hybrid changed warm token throughput by +0.6%, +8.5% and −4.9% at C=8, 16 and 32 respectively. At C=32 the worker overlapped 83% of its interval with decode, but only 0.19 s of the 38.18 s run was spent inside Core AI. Keep this placement experimental.

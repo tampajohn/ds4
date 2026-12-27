@@ -358,3 +358,20 @@ python3 experiments/ane/rust/report.py ../ane-ds4/compare.json
 ```
 
 The driver creates and removes local fixtures, warms both implementations, checks numerical errors, and replaces the local compare.json. It runs three shuffled rounds with paired 1.5-second windows. The release binary uses its current directory for scratch files and expects the driver's prepared fixtures and pipe protocol.
+
+### Continuous batching with Rust and Core AI
+
+[Results and scope](rust/LIVE.md). The opt-in `live-rs` binary links DS4, a native Rust scheduler and an in-process Swift worker. It does not require MLX. Use the same Apple silicon Core AI toolchain and local Qwen4 bundle as the PLE study, Rust 2024 and Python with NumPy. Prepare the 8K repair fixtures and the paired INT4 PLE asset using the earlier [PLE instructions](#ple-suffix-prefill-while-metal-decodes). Reuse existing fixtures if available. The experiment writes approximately 640 MiB of local logits and performs several GiB of temporary session I/O. Run from the checkout root.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j2 -f "$a/Makefile" "$d/live-rs"
+rustc --edition 2024 --test "$a/rust/live.rs" -o "$d/live-test"
+"$d/live-test"
+python3 "$a/rust/live.py"
+python3 "$a/rust/live_table.py" "$d/rust-live"
+python3 -m unittest discover -s "$a" -p 'test_*.py'
+```
+
+The driver replaces runs under `../ane-ds4/rust-live`. Its optional `report` argument replays the six live traces and evaluates saved logits without running the model. The `match` option repeats only the snapshot comparison before replay. Local answers, model assets and full score vectors stay outside the repository. The table generator accepts either the local run directory or `experiments/ane/rust` for the checked-in data.

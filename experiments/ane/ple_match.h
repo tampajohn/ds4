@@ -61,6 +61,10 @@ static int ple_match(ds4_engine *e, int ctx, ds4_session_snapshot *snapshot, ds4
     if (bench_ple_used != 11 * 1024 || p->calls != 11)
         fail("match coverage");
     printf("],\"ple_rows\":%u}\n", bench_ple_used);
+#ifdef DS4_RUST_LIVE
+    rs_close(p->queue);
+    live_project(0, mapping);
+#endif
     munmap(mapping, 48u << 20);
     free(p);
     ds4_session_snapshot_free(snapshot);
