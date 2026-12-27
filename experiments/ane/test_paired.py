@@ -30,3 +30,14 @@ class PairTest(unittest.TestCase):
         r = load(self.root, "paired", 32)[0]["whole"]
         with self.assertRaises(AssertionError):
             audit(dict(r, tail_rows=0))
+
+    def test_merged_trials(self):
+        root = self.root.parent / "merged-results"
+        with redirect_stdout(io.StringIO()) as buf:
+            table(root, "merged", [8, 16, 32])
+        self.assertIn(buf.getvalue(), (root / "README.md").read_text())
+        for run in load(root, "merged", 16):
+            self.assertTrue(dominates(run["early"], run["gpu_merge"]))
+            self.assertFalse(dominates(run["early"], run["gpu"]))
+            with self.assertRaises(AssertionError):
+                audit(dict(run["early"], early_rows=0))
