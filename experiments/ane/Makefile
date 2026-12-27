@@ -63,3 +63,9 @@ $(ANE_DIR)/libqueue.a: $(LIVE_RUST)/live.rs
 	MACOSX_DEPLOYMENT_TARGET=$$(sw_vers -productVersion | cut -d. -f1,2) rustc --edition 2024 --crate-type staticlib -C opt-level=3 -C lto=fat -C target-cpu=native -C panic=abort $< -o $@
 $(ANE_DIR)/live-rs: experiments/ane/bench.c $(wildcard experiments/ane/*.h) ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a $(ANE_DIR)/liblive.dylib
 	$(CC) $(CFLAGS) -DDS4_RUST_LIVE -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a -L$(ANE_DIR) -llive -Wl,-rpath,@executable_path $(METAL_LDLIBS)
+
+$(ANE_DIR)/libblock.dylib: $(LIVE_RUST)/block.swift
+	mkdir -p $(ANE_DIR)
+	xcrun swiftc -O -whole-module-optimization -emit-library $< -o $@ -Xlinker -install_name -Xlinker @rpath/libblock.dylib
+$(ANE_DIR)/block-rs: experiments/ane/bench.c $(wildcard experiments/ane/*.h) ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a $(ANE_DIR)/libblock.dylib
+	$(CC) $(CFLAGS) -DDS4_RUST_LIVE -DDS4_BLOCK_ZERO -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a -L$(ANE_DIR) -lblock -Wl,-rpath,@executable_path $(METAL_LDLIBS)

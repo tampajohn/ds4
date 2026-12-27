@@ -65,7 +65,7 @@ static int ple_match(ds4_engine *e, int ctx, ds4_session_snapshot *snapshot, ds4
     rs_close(p->queue);
     live_project(0, mapping);
 #endif
-    munmap(mapping, 48u << 20);
+    munmap(mapping, STAGE_BYTES);
     free(p);
     ds4_session_snapshot_free(snapshot);
     for (int i = 0; i < count; i++)

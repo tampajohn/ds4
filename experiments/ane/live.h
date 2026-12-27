@@ -101,6 +101,14 @@ static void live_admit(ds4_engine *e, int ctx, request_state *req, ds4_decode_it
     }
     ple_finish(p, e, start);
     pack_suffix(packed, suffix, lengths, n);
+#ifdef DS4_BLOCK_ZERO
+    if (p->shared) {
+        bench_ple_used += n * 128;
+        if (block0.front_rows != bench_ple_used || block0.tail_rows != (block0.full ? bench_ple_used : 0) ||
+            block_shared_rows != block0.tail_rows) fail("block coverage");
+        block0.planes = NULL;
+    }
+#endif
     bench_ple_ids = NULL;
     p->n = 0;
     for (int j = 0; j < n; j++) {
@@ -359,9 +367,14 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         live_project(0, p->shared);
     }
 #endif
+#ifdef DS4_BLOCK_ZERO
+    printf("\"front_rows\":%u,\"tail_rows\":%u,\"shared_rows\":%u,\"fence_s\":%.9f,"
+           "\"tail_s\":%.9f,\"tail_core_s\":%.9f,\"upload_s\":%.9f,", block0.front_rows,
+           block0.tail_rows, block_shared_rows, block0.fence, block0.service, block0.core, block0.upload);
+#endif
     ple_print(p);
     if (p->shared)
-        munmap(p->shared, 48u << 20);
+        munmap(p->shared, STAGE_BYTES);
     if (p->logits) {
         FILE *f = fopen(getenv("DS4_PLE_LOGITS"), "wb");
         size_t rows = 6 * count;

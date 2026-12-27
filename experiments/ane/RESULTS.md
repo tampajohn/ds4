@@ -359,3 +359,7 @@ The [three-engine capacity test](TRIAD.md) covers seven combinations on all 30 D
 ## Rust continuous-batching experiment
 
 The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust prefill queue running n-gram reads and paired INT4 PLE projections through Core AI. Both paths completed all 168 repairs. The hybrid changed warm token throughput by +0.6%, +8.5% and −4.9% at C=8, 16 and 32 respectively. At C=32 the worker overlapped 83% of its interval with decode, but only 0.19 s of the 38.18 s run was spent inside Core AI. Keep this placement experimental.
+
+## Qwen4 block zero
+
+[The static block split](rust/block-results/README.md) moves the first block's input mixer and projections, output projection, feed-forward mixer and shared expert to two Core AI graphs. Metal keeps the recurrent state, scan and dynamic expert routing. This separate benchmark leaves PLE on Metal. The two-stage INT4 path and GPU-only control both passed all 168 live repairs. The C=16 live runs had large differences in prefix time before any offload. Use the alternating snapshot trials to evaluate whether a placement helps.

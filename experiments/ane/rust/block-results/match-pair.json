@@ -1,0 +1,226 @@
+{
+  "c": 16,
+  "pairs": [
+    {
+      "block": 0,
+      "worker": 0,
+      "seconds": 1.106247,
+      "decode": 0.072244,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 0,
+      "worker": 1,
+      "seconds": 1.865801,
+      "decode": 0.089857,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.040309,
+      "changed": 0
+    },
+    {
+      "block": 1,
+      "worker": 1,
+      "seconds": 1.554729,
+      "decode": 0.079762,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.043805,
+      "changed": 0
+    },
+    {
+      "block": 1,
+      "worker": 0,
+      "seconds": 1.486709,
+      "decode": 0.073817,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 2,
+      "worker": 0,
+      "seconds": 1.448679,
+      "decode": 0.074958,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 2,
+      "worker": 1,
+      "seconds": 1.418615,
+      "decode": 0.075456,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.036497,
+      "changed": 0
+    },
+    {
+      "block": 3,
+      "worker": 1,
+      "seconds": 1.409574,
+      "decode": 0.072374,
+      "wait": 1.4e-05,
+      "copy": 0.0,
+      "overlap": 0.035158,
+      "changed": 0
+    },
+    {
+      "block": 3,
+      "worker": 0,
+      "seconds": 1.485851,
+      "decode": 0.07167,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 4,
+      "worker": 0,
+      "seconds": 1.580389,
+      "decode": 0.071777,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 4,
+      "worker": 1,
+      "seconds": 1.501288,
+      "decode": 0.077307,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.035958,
+      "changed": 0
+    },
+    {
+      "block": 5,
+      "worker": 1,
+      "seconds": 1.408118,
+      "decode": 0.075344,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.03433,
+      "changed": 0
+    },
+    {
+      "block": 5,
+      "worker": 0,
+      "seconds": 1.409864,
+      "decode": 0.069879,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 6,
+      "worker": 0,
+      "seconds": 1.609459,
+      "decode": 0.074504,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 6,
+      "worker": 1,
+      "seconds": 1.691233,
+      "decode": 0.086586,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.037377,
+      "changed": 0
+    },
+    {
+      "block": 7,
+      "worker": 1,
+      "seconds": 1.502444,
+      "decode": 0.074175,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.036467,
+      "changed": 0
+    },
+    {
+      "block": 7,
+      "worker": 0,
+      "seconds": 1.554636,
+      "decode": 0.075599,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 8,
+      "worker": 0,
+      "seconds": 1.483751,
+      "decode": 0.082443,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 8,
+      "worker": 1,
+      "seconds": 1.514342,
+      "decode": 0.076625,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.036713,
+      "changed": 0
+    },
+    {
+      "block": 9,
+      "worker": 1,
+      "seconds": 1.532325,
+      "decode": 0.075841,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.035157,
+      "changed": 0
+    },
+    {
+      "block": 9,
+      "worker": 0,
+      "seconds": 1.657942,
+      "decode": 0.073753,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 10,
+      "worker": 0,
+      "seconds": 1.552597,
+      "decode": 0.083653,
+      "wait": 0.0,
+      "copy": 0.0,
+      "overlap": 0.0,
+      "changed": 0
+    },
+    {
+      "block": 10,
+      "worker": 1,
+      "seconds": 1.254438,
+      "decode": 0.065736,
+      "wait": 1e-06,
+      "copy": 0.0,
+      "overlap": 0.037937,
+      "changed": 0
+    }
+  ],
+  "ple_rows": 11264
+}

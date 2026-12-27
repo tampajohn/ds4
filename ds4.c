@@ -62351,6 +62351,10 @@ static void qwen4_graph_reset(ds4_qwen4_gpu_graph *g) {
 static bool bench_match_split;
 static uint32_t *bench_ple_ids;
 static unsigned bench_ple_used;
+#ifdef DS4_BLOCK_ZERO
+static bool block_shared;
+static unsigned block_shared_rows;
+#endif
 #endif
 /* rows > 0 limits the product to a contiguous leading prefix of w. */
 static bool qwen4_gemv_rows(ds4_gpu_tensor *out, const ds4_model *m, const ds4_tensor *w,
@@ -62946,6 +62950,12 @@ static bool qwen4_graph_moe_impl(ds4_qwen4_gpu_graph *g, const ds4_model *m, con
         bool external_shared = false;
 #ifdef DS4_ANE_BENCH
         external_shared = shared_pending && gate.mode == 2;
+#ifdef DS4_BLOCK_ZERO
+        if (block_shared && il == 0) {
+            external_shared = true;
+            block_shared_rows += T;
+        }
+#endif
 #endif
         if (ok) {
             ok = ds4_gpu_qwen4_moe_build_lists_tensor(g->moe_lists, g->moe_counts, g->selected, T, DS4_N_EXPERT_USED,
@@ -88574,6 +88584,9 @@ typedef struct {
     const int *suffix;
 #endif
 } qwen4_batch_member;
+#ifdef DS4_BLOCK_ZERO
+#include "experiments/ane/block.h"
+#endif
 
 static ds4_gpu_tensor *qwen4_rows_view(ds4_gpu_tensor *base, uint32_t row0, uint32_t n, uint64_t values) {
     return ds4_gpu_tensor_view(base, (uint64_t)row0 * values * sizeof(float), (uint64_t)n * values * sizeof(float));
@@ -88667,6 +88680,10 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
     if (ok) ok = qwen4_batch_scratch_ensure(g, (uint32_t)count * 2u);
     if (ok) ok = qwen4_batch_stage_embeddings_ragged(mem, count, N, m, w, g, ple_ids);
     bool ngrams_staged = false, staged_ple = false;
+#ifdef DS4_BLOCK_ZERO
+    const bool staged = block0.planes && mem[0].suffix;
+    if (ok && staged) ok = block_front(g, mem, count, N);
+#endif
 #ifdef DS4_ANE_BENCH
     if (bench_ple_ids) {
         if (!mem[0].suffix || !ok || memcmp(ple_ids, bench_ple_ids, N * DS4_N_PLE_HEADS * sizeof(uint32_t)))
@@ -88701,6 +88718,9 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                                                    NULL, 1u);
             }
         }
+#ifdef DS4_BLOCK_ZERO
+        if (!staged || il != 0)
+#endif
         if (ok) ok = qwen4_graph_hc_mix(g, m, l->hc_attn_norm, l->hc_attn_down, l->hc_attn_up,
                                         l->hc_attn_inject, T);
         if (ok && ds4_qwen4_layer_is_linear(il)) {
@@ -88713,6 +88733,9 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                 ok = gate_begin(g, il, T);
                 external_gate = gate.mode == 2;
             }
+#endif
+#ifdef DS4_BLOCK_ZERO
+            if (!staged || il != 0)
 #endif
             ok = ok && qwen4_gemv(g->qkv, m, l->lin_qkv, g->mixed, T) &&
                  (external_gate || qwen4_gemv(g->z, m, l->lin_gate, g->mixed, T)) &&
@@ -88737,7 +88760,11 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                 if (ok && gate.mode && !shared_expert) ok = gate_end(g, T);
                 if (ok) ok = ds4_gpu_qwen4_gdn_out_tensor(g->lin_o, g->z, m->map, m->size,
                         l->lin_norm->abs_offset, T, DS4_N_LIN_V_HEAD, DS4_N_LIN_HEAD_DIM, DS4_RMS_EPS) &&
+#ifdef DS4_BLOCK_ZERO
+                        ((staged && il == 0 && block0.full) || qwen4_gemv(g->blk, m, l->lin_out, g->lin_o, T));
+#else
                         qwen4_gemv(g->blk, m, l->lin_out, g->lin_o, T);
+#endif
             } else
 #endif
             {
@@ -88804,6 +88831,15 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
                          qwen4_gemv(g->blk, m, l->attn_output, g->attn_o, T);
             }
         }
+#ifdef DS4_BLOCK_ZERO
+        if (ok && staged && il == 0 && block0.full) {
+            ok = block_tail(g, T);
+            block_shared = true;
+            if (ok) ok = qwen4_graph_moe(g, m, l, il, T);
+            block_shared = false;
+            continue;
+        }
+#endif
         if (ok) ok = ds4_gpu_qwen4_hc_combine_tensor(g->R, g->blk, g->inj, T, DS4_N_EMBD, DS4_N_HC) != 0;
         if (ok) ok = qwen4_graph_hc_mix(g, m, l->hc_ffn_norm, l->hc_ffn_down, l->hc_ffn_up, l->hc_ffn_inject, T);
 #ifdef DS4_ANE_BENCH

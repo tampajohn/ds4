@@ -1,3 +1,8 @@
+#ifdef DS4_BLOCK_ZERO
+#define STAGE_BYTES (128u << 20)
+#else
+#define STAGE_BYTES (48u << 20)
+#endif
 /* One outstanding suffix pack. Inputs are derived from a copy of each
  * session's history. Only DS4's ordinary embedding pass advances it. */
 typedef struct {
@@ -23,7 +28,16 @@ extern double live_project(int, float *);
 
 double live_time(void) { return now_sec(); }
 bool live_gather(const void *model, const uint32_t *rows, int n, float *planes) {
+#ifdef DS4_BLOCK_ZERO
+    const ds4_engine *e = model;
+    for (int i = 0; i < n * 128; i++) {
+        if (rows[i] >= DS4_N_VOCAB) return false;
+        qwen4_ref_row(&e->model, e->weights.token_embd, rows[i], planes + i * 2048);
+    }
+    return true;
+#else
     return qwen4_ngram_read(model, rows, n * 128 * DS4_N_PLE_HEADS, planes);
+#endif
 }
 #endif
 
@@ -37,7 +51,12 @@ static void ple_open(ple_pack *p) {
         fail("Rust PLE shape");
     live_open(getenv("DS4_PLE_KIND"));
     p->queue = rs_open();
-    p->shared = mmap(NULL, 48u << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+#ifdef DS4_BLOCK_ZERO
+    if (DS4_N_PLE_LAYER != 1 || DS4_N_HC_LOWRANK != 256 || DS4_N_LIN_CONV_DIM != 8192 ||
+        DS4_N_LIN_V_HEAD != 32 || DS4_QWEN4_HC_CHUNKS != 8) fail("block zero geometry");
+    block0.full = !getenv("DS4_FRONT_ONLY");
+#endif
+    p->shared = mmap(NULL, STAGE_BYTES, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
 #else
     if (!getenv("DS4_PLE_SOCKET") || !getenv("DS4_PLE_MAP") || !getenv("DS4_FLOW_BULK") ||
         DS4_N_EMBD != 2048 || DS4_N_HC != 4 || DS4_N_PLE_HEADS != 16)
@@ -62,13 +81,19 @@ static void ple_prepare(ple_pack *p, ds4_engine *e, request_state *req, repair_c
         live_tokens(e, cases + count * (turn / 2) + id, turn, p->tokens[j]);
         if (!p->shared)
             continue;
+#ifdef DS4_BLOCK_ZERO
+        memcpy(p->rows + 128 * j, p->tokens[j], 128 * sizeof(int));
+#else
         int prev[DS4_MAX_PLE_NGRAM];
         memcpy(prev, req[id].history, sizeof(prev));
         for (int t = 0; t < 128; t++)
             qwen4_ple_step(p->tokens[j][t], prev, p->rows + (128 * j + t) * DS4_N_PLE_HEADS);
+#endif
     }
     if (p->shared) {
-#ifdef DS4_RUST_LIVE
+#ifdef DS4_BLOCK_ZERO
+        rs_submit(p->queue, e, p->rows, n, p->shared);
+#elif defined(DS4_RUST_LIVE)
         rs_submit(p->queue, &e->model, p->rows, n, p->shared);
 #else
         uint8_t b = n;
@@ -95,6 +120,12 @@ static void ple_finish(ple_pack *p, ds4_engine *e, double start) {
     if (!(times[0] >= start && times[1] >= times[0] && times[1] <= loaded && times[2] >= 0))
         fail("PLE clock");
     p->wait += loaded - begin;
+#ifdef DS4_BLOCK_ZERO
+    (void)e;
+    block0.planes = p->shared;
+    block0.n = p->n * 128;
+    block0.tokens = p->rows;
+#else
     ds4_qwen4_gpu_graph *g = e->qwen4_shared_workspace;
     uint64_t bytes = (uint64_t)p->n * 128 * 2048 * sizeof(float);
     if (!ds4_gpu_tensor_write(g->ple_key, 0, p->shared + 2097152, bytes * 4) ||
@@ -102,6 +133,7 @@ static void ple_finish(ple_pack *p, ds4_engine *e, double start) {
         fail("PLE upload");
     p->copy += now_sec() - loaded;
     bench_ple_ids = p->rows;
+#endif
     double *ev = p->events[p->calls++];
     ev[0] = p->n;
     ev[1] = times[0] - start;

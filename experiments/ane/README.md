@@ -375,3 +375,25 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 The driver replaces runs under `../ane-ds4/rust-live`. Its optional `report` argument replays the six live traces and evaluates saved logits without running the model. The `match` option repeats only the snapshot comparison before replay. Local answers, model assets and full score vectors stay outside the repository. The table generator accepts either the local run directory or `experiments/ane/rust` for the checked-in data.
+
+### Splitting Qwen4 block zero
+
+[Results and implementation](rust/block-results/README.md). This opt-in benchmark needs the Rust live toolchain, the same Qwen4 GGUF and repair fixtures, a Python environment with NumPy and gguf, the earlier coreai-torch environment for export and macmon for the isolated probes. It does not require the PLE export. Set GGUF_PYTHON and COREAI_PYTHON to the corresponding interpreters. Allow about 1.5 GiB for local assets and logs plus space for temporary session checkpoints. The runner replaces local results under `../ane-ds4/block-live`.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j2 -f "$a/Makefile" "$d/block-rs"
+"$GGUF_PYTHON" "$a/block_export.py" extract ds4flash.gguf "$d/block0"
+for kind in pair half; do
+    "$COREAI_PYTHON" "$a/block_export.py" "$kind" "$d/block0" "$d/block0-$kind"
+done
+"$GGUF_PYTHON" "$a/rust/block.py"
+for kind in pair half; do
+    "$GGUF_PYTHON" "$a/rust/block_probe.py" "$kind" > "$d/block-live/probe-$kind.json"
+done
+python3 "$a/rust/block_table.py" "$d/block-live"
+python3 -m unittest discover -s "$a" -p 'test_*.py'
+```
+
+Use `block.py report` to replay the local live trials. The table generator also accepts `experiments/ane/rust/block-results` without any model files. The DS4 server does not load these graphs.

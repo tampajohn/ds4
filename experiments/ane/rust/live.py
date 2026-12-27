@@ -14,7 +14,7 @@ OUT = D / "rust-live"
 ORDER = [(4, "gpu"), (4, "pair"), (8, "pair"), (8, "gpu"), (16, "gpu"), (16, "pair")]
 
 
-def run(width, arm):
+def run(width, arm, *, block=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DS4_")}
     env.update(
         DS4_LIVE="1",
@@ -27,16 +27,22 @@ def run(width, arm):
         DS4_JOB_FILE=str(D / "jobs.txt"),
         DS4_PLE_LOGITS=str(OUT / f"ple-{width}-{arm}.f32"),
     )
-    if arm == "match":
+    if arm.startswith("match"):
         env.pop("DS4_PLE_LOGITS")
         env["DS4_PLE_MATCH"] = "1"
-    if arm in ("pair", "match"):
+    if block and arm != "gpu":
+        env["DS4_PLE_KIND"] = str(
+            D / ("block0-half" if "half" in arm else "block0-pair")
+        )
+        if "front" in arm:
+            env["DS4_FRONT_ONLY"] = "1"
+    elif arm in ("pair", "match"):
         env["DS4_PLE_KIND"] = str(D / "ple-pair.aimodel")
     print("start", width * 2, arm, flush=True)
     with (OUT / f"{width}-{arm}.log").open("w") as log:
         proc = subprocess.run(
             [
-                D / "live-rs",
+                D / ("block-rs" if block else "live-rs"),
                 "ds4flash.gguf",
                 D / "repository.txt",
                 "plain",
@@ -53,8 +59,10 @@ def run(width, arm):
             timeout=600,
         )
     row = json.loads(proc.stdout.splitlines()[-1])
-    if arm == "match":
-        (OUT / "matched.json").write_text(json.dumps(row, indent=2) + "\n")
+    if arm.startswith("match"):
+        (OUT / (arm + ".json" if block else "matched.json")).write_text(
+            json.dumps(row, indent=2) + "\n"
+        )
         return
     (OUT / f"jobs-8192-{width}-plainPLE{arm}.json").write_text(json.dumps(row))
     print(width * 2, arm, row["seconds"], row["tokens"], row["ple_rows"], flush=True)

@@ -1,0 +1,102 @@
+import CoreAI
+import Foundation
+
+// The Rust queue owns the pack during front execution. After collection,
+// the DS4 thread owns the scan output and can submit the dependent tail.
+private final class Block: @unchecked Sendable {
+    let queue = AsyncStream<Int>.makeStream()
+    let done = DispatchSemaphore(value: 0)
+    var planes: UnsafeMutablePointer<Float>!
+    var core = 0.0
+
+    func run(_ dir: URL) async throws {
+        var models = [AIModel]()
+        var fns = [InferenceFunction]()
+        var inputs = [NDArray]()
+        for (name, width) in [("front",2048), ("tail",6148)] {
+            let model = try await AIModel(contentsOf: dir.appendingPathComponent(name+".aimodel"),
+                options: .init(preferredComputeUnitKind: .neuralEngine))
+            models.append(model)
+            let fn = try model.loadFunction(named: "main")!
+            fns.append(fn)
+            var x = NDArray(shape: [128,width], scalarType: .float16, strides: [width,1])
+            x.mutableView(as: Float16.self).withUnsafeMutablePointer { p,_,_ in
+                p.initialize(repeating: 0, count: 128*width)
+            }
+            _ = try await fn.run(inputs: ["x":x])
+            inputs.append(x)
+        }
+        done.signal()
+        for await count in queue.stream {
+            if count == 0 { break }
+            let tail = count < 0
+            let index = tail ? 1 : 0
+            let a = planes!
+            core = 0
+            for k in 0..<abs(count) {
+                inputs[index].mutableView(as: Float16.self).withUnsafeMutablePointer { p,_,s in
+                    for i in 0..<128 {
+                        let r = k*128+i
+                        let dst = p+i*s[0]
+                        let x = a+r*2048
+                        for j in 0..<2048 { dst[j] = Float16(x[j]) }
+                        if tail {
+                            let y = a+14528*1024+r*4096
+                            for j in 0..<4096 { dst[2048+j] = Float16(y[j]) }
+                            let inj = a+14400*1024+r*128
+                            for j in 0..<4 { dst[6144+j] = Float16(inj[j]) }
+                        }
+                    }
+                }
+                let start = DispatchTime.now().uptimeNanoseconds
+                var result = try await fns[index].run(inputs: ["x":inputs[index]])
+                let y = result.remove(result.names.first!)!.ndArray!
+                y.view(as: Float16.self).withUnsafePointer { p,shape,s in
+                    precondition(shape[0] == 128 && shape[1] == (tail ? 12292 : 12356) && s[1] == 1)
+                    core += Double(DispatchTime.now().uptimeNanoseconds - start) * 1e-9
+                    for i in 0..<128 {
+                        let r = k*128+i
+                        let src = p+i*s[0]
+                        func store(_ plane: Int, _ width: Int, _ first: Int) {
+                            let dst = a+plane*1024+r*width
+                            for j in 0..<width { dst[j] = Float(src[first+j]) }
+                        }
+                        if tail {
+                            store(18624,8192,0)
+                            store(26816,2048,8192)
+                            store(28864,2048,10240)
+                        } else {
+                            store(2048,8192,0)
+                            store(10240,4096,8192)
+                            store(14336,32,12288)
+                            store(14368,32,12320)
+                        }
+                        // Metal sums 32 partial vectors. The other 31 stay zero.
+                        let inj = a+14400*1024+r*128
+                        for j in 0..<4 { inj[j] = Float(src[(tail ? 12288 : 12352)+j]) }
+                    }
+                }
+            }
+            done.signal()
+        }
+        withExtendedLifetime(models) {}
+        done.signal()
+    }
+}
+private let block = Block()
+@_cdecl("live_open")
+public func liveOpen(_ path: UnsafePointer<CChar>) {
+    let url = URL(fileURLWithPath: String(cString: path))
+    Task.detached {
+        do { try await block.run(url) }
+        catch { fatalError("Core AI block failed: \(error)") }
+    }
+    block.done.wait()
+}
+@_cdecl("live_project")
+public func liveProject(_ n: Int32, _ data: UnsafeMutablePointer<Float>) -> Double {
+    block.planes = data
+    block.queue.continuation.yield(Int(n))
+    block.done.wait()
+    return block.core
+}
