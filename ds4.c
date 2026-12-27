@@ -62382,6 +62382,15 @@ static bool qwen4_gemv_rows(ds4_gpu_tensor *out, const ds4_model *m, const ds4_t
         // Match the Metal split-K reduction selected for a 128-row prompt.
         // Wider products already fill the grid and can share all rows.
         if (bench_match_split && n_tok > 128 && n_tok % 128 == 0 && out_dim <= 992) {
+#ifdef DS4_PIPE_ZERO
+            if (pipe_fused) {
+                pipe_reduction(1);
+                rc = ds4_gpu_qwen4_dense_mm_tensor(out, x, m->map, m->size, w->abs_offset, w->type,
+                                                   n_tok, (uint32_t)in_dim, (uint32_t)out_dim);
+                pipe_reduction(0);
+                return rc != 0;
+            }
+#endif
             const uint64_t xb = 128 * in_dim * sizeof(float), ob = 128 * out_dim * sizeof(float);
             for (uint32_t i = 0; i < n_tok / 128; i++) {
                 ds4_gpu_tensor *xi = ds4_gpu_tensor_view(x, i * xb, xb);

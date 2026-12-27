@@ -74,6 +74,7 @@ static void job_step(ds4_engine *e, ds4_decode_item *batch, repair_case *cases_w
 #include "ple_match.h"
 #ifdef DS4_PIPE_ZERO
 #include "pipe_match.h"
+#include "resident.h"
 #endif
 static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, int count, int width,
                 int context, bool plain) {
@@ -126,6 +127,8 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             fail(err);
     }
 #ifdef DS4_PIPE_ZERO
+    if (getenv("DS4_SEQUENCE") && plain)
+        return resident_trials(e, opt->context_size, context, width, cases, batch, &snapshot, build, now_sec()-t);
     if (getenv("DS4_PIPE_DEPTH")) {
         const char *depth = getenv("DS4_PIPE_DEPTH");
         if (strcmp(depth, "1") && strcmp(depth, "2")) fail("pipeline depth must be 1 or 2");

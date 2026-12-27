@@ -37,13 +37,21 @@ extern int rs_ready(const double *, int, double, int, int *);
 extern int rs_decode(uint32_t, unsigned, unsigned, int *);
 #endif
 
-// Select only ready work. Unused pack capacity never delays a request.
+#ifdef DS4_PIPE_ZERO
+static bool stagger, full_admission;
+#endif
+// Preserve ready order. Smaller fresh batches spread tool-call completions.
 static int live_ready(request_state *req, int count, double now, int cap, int *ids) {
 #ifdef DS4_RUST_LIVE
     double due[32];
     for (int i = 0; i < count; i++)
         due[i] = req[i].active ? -1 : req[i].turn == 6 ? -2 : req[i].turns[req[i].turn].due;
-    return rs_ready(due, count, now, cap, ids);
+    int n = rs_ready(due, count, now, cap, ids);
+#ifdef DS4_PIPE_ZERO
+    if (stagger && n > count / 4 && req[ids[0]].turn % 2 == 0)
+        n = count / 4;
+#endif
+    return n;
 #else
     int n = 0;
     for (int i = 0; i < count; i++) {
@@ -82,9 +90,9 @@ static void live_tokens(ds4_engine *e, repair_case *job, int turn, int *storage)
 static void live_admit(ds4_engine *e, int ctx, request_state *req, ds4_decode_item *batch, repair_case *cases,
                        int count, int *ids, int n, int tick, double start, bool worker, flow_metrics *metrics,
                        double *admission, ple_pack *p) {
-    int lengths[16];
-    const int *suffix[16];
-    ds4_decode_item packed[16];
+    int lengths[32];
+    const int *suffix[32];
+    ds4_decode_item packed[32];
     for (int j = 0; j < n; j++) {
         int id = ids[j];
         resume_row(e, ctx, batch + id, &req[id].cold, metrics);
@@ -153,7 +161,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         fail("live settings");
     bench_live = true;
     int finished = 0, accepted = 0, proposed = 0, tokens = 0, rows = 0, tick = 0;
-    int packs[17] = {0}, sizes[33] = {0}, mixed = 0, holes = 0;
+    int packs[33] = {0}, sizes[33] = {0}, mixed = 0, holes = 0;
     // Every tick advances at least one request. Each request has at most
     // three 10-step file lookups and three 24-step repair turns.
     double trace[32 * 3 * (10 + 24)][2];
@@ -163,8 +171,10 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         getenv("DS4_GDN_SOCKET") || count > 32)
         fail("Rust live requires plain fixed-cap PLE experiment");
 #endif
+    bool sequence = false;
     bool merged = false;
 #ifdef DS4_PIPE_ZERO
+    sequence = getenv("DS4_SEQUENCE") != NULL;
     merged = getenv("DS4_MERGE_DECODE") != NULL;
 #endif
     const int decode_width = merged ? count : width;
@@ -182,11 +192,14 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
             memcpy(req[i].history, batch[i].session->qwen4_graph.ple_prev, sizeof(req[i].history));
     double admission = 0, decode = 0, load_ms = 0, start = now_sec();
     while (finished < count) {
-        int ids[16], hot = 0;
+        int ids[32], hot = 0;
         for (int i = 0; i < count; i++)
             hot += req[i].active;
         double now = now_sec() - start;
         int cap = width < bench_pack_cap ? width : bench_pack_cap;
+#ifdef DS4_PIPE_ZERO
+        if (full_admission) cap = count;
+#endif
         if (hot && load_ms > 85 && !getenv("DS4_FLOW_BULK"))
             cap = 4;
         int n = live_ready(req, count, now, p->n ? p->n : cap, ids);
@@ -213,7 +226,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                 m.interleaved++;
         }
         if (reserve) {
-            int next[16];
+            int next[32];
             double prep = now_sec();
             int k = live_ready(req, count, prep - start, cap, next);
             if (k)
@@ -369,7 +382,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     printf("\"gather_s\":%.9f,", p->gather);
     if (p->queue) {
         rs_close(p->queue);
-        live_project(0, p->shared);
+        if (!sequence) live_project(0, p->shared);
     }
 #endif
 #ifdef DS4_BLOCK_ZERO
@@ -378,6 +391,10 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
            block0.tail_rows, block_shared_rows, block0.fence, block0.service, block0.core, block0.upload);
 #endif
 #ifdef DS4_PIPE_ZERO
+    if (front_cache.slot)
+        printf("\"cache_misses\":%u,\"projected\":%u,\"cache_resets\":%u,",
+               front_cache.misses, front_cache.projected, front_cache.resets);
+    if (sequence) printf("\"resident\":1,\"fused\":%d,\"stagger\":%d,\"full_admission\":%d,", pipe_fused, stagger, full_admission);
     printf("\"early_rows\":%u,", early_rows);
     pipe_stats(&pipe_totals);
 #endif
@@ -425,10 +442,11 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         printf("\",\"");
         job_emit(&cases[i], 1);
         printf("\"]");
-        if (i < count)
+        if (i < count && !sequence)
             ds4_session_free(batch[i].session);
     }
     puts("]}");
+    if (sequence) return 0;
     ds4_gpu_tensor_free(bench_indices);
     ds4_gpu_tensor_free(bench_scratch);
     ds4_engine_close(e);

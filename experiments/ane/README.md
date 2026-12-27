@@ -460,3 +460,45 @@ python3 "$a/rust/pair_table.py" "$d" merged 8 16 32
 The `gpu` control decodes two banks separately. The `gpu_merge` control uses one native decode batch across both banks. The `early` schedule uses the merged decoder and both INT4 Core AI graphs. It submits the block-zero tail before gathering layer 1 n-grams on the host and waits before reusing its planes. The session caches, deadlines, admission cap and repair checks stay the same. The measurement includes synchronization and host work. A row count verifies early gathering coverage, without claiming every host read overlapped device execution.
 
 Use negative concurrency arguments to rescore saved runs. For the original two-arm experiment, build the default `../ane-ds4/pipe-rs` and use `paired 32` in both Python commands. The table script also reads archived summaries without hardware.
+
+### Resident trials and per-token front cache
+
+[Measurements](rust/resident-results/README.md). Use the same Mac, environment and INT4 assets as the balanced trials. These sequences keep all sessions resident. Model startup and prefix restoration are outside each trial timer. The token cache starts empty for every trial. A new process runs each concurrency level.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+mkdir -p "$d/resident"
+make -j2 -f "$a/Makefile" ANE_DIR="$d/resident" "$d/resident/pipe-rs"
+cc -std=c99 -Wall -Wextra -Werror "$a/test_token_front.c" -o "$d/cache-test"
+"$d/cache-test"
+python3 "$a/rust/token_probe.py"
+python3 "$a/rust/resident.py" bugah 8
+python3 "$a/rust/resident.py" bafhc 8
+python3 "$a/rust/resident.py" bhgghb 8 16 32
+python3 "$a/rust/resident.py" bsmmsb 8 16 32
+python3 "$a/rust/resident.py" bxwwxb 8 16 32
+python3 "$a/rust/resident_table.py" "$d" bxwwxb 8 16 32
+```
+
+A negative concurrency argument to the runner rescores existing traces. The table script accepts archived summaries in `experiments/ane/rust/resident-results`. Sequences must include the baseline letter `b`. Each letter starts another trial from a fresh copy of the same prefix and cases. Each arm decodes all active sessions together and batches narrow Metal projections unless indicated below.
+
+| Letter | Schedule |
+|---|---|
+| b | Original GPU decode in two banks, separate narrow projections |
+| u | Merged GPU decode, separate narrow projections |
+| g | Merged GPU decode, batched narrow projections |
+| a | Core AI front only |
+| h | Core AI front and tail with early n-gram reads |
+| f | Cached front only |
+| c | Cached front and uncached tail with early n-gram reads |
+| s | Cached front only, smaller batches for fresh tickets |
+| m | Same smaller batches on GPU alone |
+| x | Admit up to C ready requests, cached front on Core AI, remainder on GPU |
+| w | Same full-width admission and decoder on GPU alone |
+
+A sequence containing `w` or `x` allocates C × 128 rows of prefill space in all arms. At C=32 this requires 4,096 rows and a 512 MiB staging map for Core AI. The original control still admits at most C/2. Full width does not delay a ready request to fill a batch.
+
+The scheduler processes ready requests in deadline order. The smaller-batch option caps admission at C/4 if the oldest request is a new ticket. A tool return at the head of the queue retains the full C/2 cap. This changes queueing for new work, so inspect first-ticket latency alongside tool-return latency.
+
+The front cache is specific to text inputs at layer zero. No position or history enters these projections. A single worker gathers missing token embeddings, pads the vector count to a multiple of 128, projects those rows on Core AI and restores request order. A full table resets on the next miss. The table reserves about 225 MiB for 4,096 entries plus an ID index. It holds no attention KV, recurrent history, expert results or decoded tokens. Neither model changes nor user boundaries are supported inside one trial. This code is isolated from DS4 serving.

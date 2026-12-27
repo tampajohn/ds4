@@ -54732,7 +54732,12 @@ int ds4_gpu_qwen4_dense_mm_tensor(
      * order. For other callers the split is chosen so the partials stay
      * small and every threadgroup still walks enough k to amortize staging. */
     const uint32_t tiles = (out_rows + 31u) / 32u;
-    const uint32_t threadgroups = tiles * ((n_tokens + 31u) / 32u);
+    uint32_t grid_rows = n_tokens;
+#ifdef DS4_PIPE_REDUCTION
+    // Preserve per-request reduction order while dispatching all token tiles.
+    if (pipe_preserve_split) grid_rows = 128;
+#endif
+    const uint32_t threadgroups = tiles * ((grid_rows + 31u) / 32u);
     uint32_t n_split = 1u;
     if (!ds4_gpu_env_u64("DS4_QWEN4_NO_DENSE_MM_KSPLIT", 0u, 0u, 1u)) {
         const uint32_t nk = (in_dim + 31u) / 32u;

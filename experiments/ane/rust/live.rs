@@ -20,7 +20,7 @@ unsafe extern "C" fn rs_ready(
     cap: i32,
     out: *mut i32,
 ) -> i32 {
-    assert!((1..=32).contains(&count) && (1..=16).contains(&cap));
+    assert!((1..=32).contains(&count) && (1..=32).contains(&cap));
     let ids = ready(
         unsafe { std::slice::from_raw_parts(times, count as usize) },
         now,
@@ -59,7 +59,7 @@ mod worker {
     use super::*;
     unsafe extern "C" {
         fn live_gather(engine: *const c_void, rows: *const u32, n: i32, planes: *mut f32) -> bool;
-        fn live_project(n: i32, planes: *mut f32) -> f64;
+        fn live_front(n: i32, planes: *mut f32) -> f64;
         fn live_time() -> f64;
     }
 
@@ -88,7 +88,7 @@ mod worker {
                     let begin = live_time();
                     assert!(live_gather(j.engine, j.rows, j.n, j.planes));
                     let gathered = live_time();
-                    let core = live_project(j.n, j.planes);
+                    let core = live_front(j.n, j.planes);
                     done.send([begin, live_time(), core, gathered - begin])
                         .unwrap();
                 }
@@ -110,7 +110,7 @@ mod worker {
         planes: *mut f32,
     ) {
         let q = unsafe { &mut *q };
-        assert!(!q.busy && (1..=16).contains(&n));
+        assert!(!q.busy && (1..=32).contains(&n));
         q.busy = true;
         q.tx.send(Job {
             engine,
@@ -170,4 +170,14 @@ fn merged_decode_includes_highest_bit() {
     let mut out = [-1; 32];
     assert_eq!(unsafe { rs_decode(u32::MAX, 0, 32, out.as_mut_ptr()) }, 32);
     assert_eq!(out, std::array::from_fn(|i| i as i32));
+}
+
+#[test]
+fn full_reservation_is_bounded() {
+    let due = [0.; 32];
+    let mut ids = [-1; 33];
+    let n = unsafe { rs_ready(due.as_ptr(), 32, 0., 32, ids.as_mut_ptr()) };
+    assert_eq!(n, 32);
+    assert_eq!(ids[31], 31);
+    assert_eq!(ids[32], -1);
 }

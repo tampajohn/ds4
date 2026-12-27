@@ -40,7 +40,12 @@ def replay(r, *, bulk=False, reserve=False):
     cold = {}
     returns = []
     capacity = len(r["packs"])
-    assert capacity == 8 or (capacity == 16 and width == 16 and bulk)
+    assert (
+        capacity == 8
+        or (capacity == 16 and width == 16 and bulk)
+        or (r.get("resident") and capacity == 2 * width)
+    )
+    limit = 2 * width if r.get("full_admission") else width
     packs = [0] * capacity
     merged = r.get("merged", 0)
     assert merged in (0, 1)
@@ -57,7 +62,9 @@ def replay(r, *, bulk=False, reserve=False):
             for i, s in enumerate(sessions)
             if i not in active and cursor[i] < 6 and s[cursor[i]].due <= now
         )
-        cap = 4 if active and ms > 85 and not bulk else min(width, capacity)
+        cap = 4 if active and ms > 85 and not bulk else min(limit, capacity)
+        if waiting and r.get("stagger") and cursor[waiting[0][1]] % 2 == 0:
+            cap = min(cap, width // 2)
         if reserve and waiting:
             # A pack reserved before the previous decode may be smaller
             # than the current queue. Enforce oldest-first and full use

@@ -6,9 +6,9 @@
 /* One outstanding suffix pack. Inputs are derived from a copy of each
  * session's history. Only DS4's ordinary embedding pass advances it. */
 typedef struct {
-    int n, ids[16], tokens[16][128], fd;
+    int n, ids[32], tokens[32][128], fd;
     float *shared, *logits;
-    uint32_t rows[2048 * DS4_MAX_PLE_HEADS];
+    uint32_t rows[4096 * DS4_MAX_PLE_HEADS];
     double decode_start, decode_end, wait, prep, copy;
     double events[192][7];
     int calls;
@@ -30,10 +30,23 @@ extern void live_open(const char *);
 #endif
 extern double live_project(int, float *);
 
+#ifdef DS4_PIPE_ZERO
+#include "token_front.h"
+#endif
+double live_front(int n, float *planes) {
+#ifdef DS4_PIPE_ZERO
+    if (front_cache.slot) return front_project(n * 128, planes);
+#endif
+    return live_project(n, planes);
+}
+
 double live_time(void) { return now_sec(); }
 bool live_gather(const void *model, const uint32_t *rows, int n, float *planes) {
 #ifdef DS4_BLOCK_ZERO
     const ds4_engine *e = model;
+#ifdef DS4_PIPE_ZERO
+    if (front_cache.slot) return front_gather(e, rows, n * 128, planes);
+#endif
     for (int i = 0; i < n * 128; i++) {
         if (rows[i] >= DS4_N_VOCAB) return false;
         qwen4_ref_row(&e->model, e->weights.token_embd, rows[i], planes + i * 2048);
@@ -45,6 +58,9 @@ bool live_gather(const void *model, const uint32_t *rows, int n, float *planes) 
 }
 #endif
 
+#ifdef DS4_BLOCK_ZERO
+static bool block_opened;
+#endif
 static void ple_open(ple_pack *p) {
     if (getenv("DS4_PLE_LOGITS"))
         p->logits = xcalloc(192u * DS4_N_VOCAB, sizeof(float));
@@ -54,7 +70,8 @@ static void ple_open(ple_pack *p) {
     if (DS4_N_EMBD != 2048 || DS4_N_HC != 4 || DS4_N_PLE_HEADS != 16)
         fail("Rust PLE shape");
 #ifdef DS4_BLOCK_ZERO
-    block_open(getenv("DS4_PLE_KIND"), block_stride);
+    if (!block_opened) block_open(getenv("DS4_PLE_KIND"), block_stride);
+    block_opened = true;
 #else
     live_open(getenv("DS4_PLE_KIND"));
 #endif

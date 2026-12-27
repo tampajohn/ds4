@@ -1,5 +1,8 @@
 // Only linked into the pipeline experiment. Retain the actual batch until
 // completion so its Metal execution window can be compared with Core AI.
+#define DS4_PIPE_REDUCTION
+static int pipe_preserve_split;
+void pipe_reduction(int on) { pipe_preserve_split = on; }
 #include "../../ds4_metal.m"
 
 int pipe_end(double *interval) {

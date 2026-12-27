@@ -17,7 +17,12 @@ RUNS = {
 def validate(r):
     c = r["c"]
     mode = r["arm"]
-    assert r["context"] == 8192 and r["keep"] == c // 2 - 2
+    assert r["context"] == 8192
+    if r.get("resident"):
+        assert r["keep"] == c // 2 and r["reads"] == 0
+        assert all(r[k] == 0 for k in ("spill", "load", "wait"))
+    else:
+        assert r["keep"] == c // 2 - 2
     assert not r["calls"] and not r["accepted"] and not r["proposed"]
     assert r["ple_rows"] == (0 if mode.startswith("gpu") else 6 * c * 128)
     stats = replay(r, bulk=True, reserve=mode != "serial")
@@ -31,7 +36,9 @@ def validate(r):
     for tick, event in zip(sorted(packs), r["events"]):
         n, b, e, core, d0, d1, loaded = event
         turns = packs[tick]
-        assert len(turns) == n and 1 <= n <= min(len(r["packs"]), c // 2)
+        assert len(turns) == n and 1 <= n <= min(
+            len(r["packs"]), c if r.get("full_admission") else c // 2
+        )
         assert last <= b <= e <= loaded <= min(t[2] for t in turns)
         assert max(t[0] for t in turns) <= b
         assert 0 <= core <= e - b + 1e-7

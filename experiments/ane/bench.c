@@ -1,5 +1,9 @@
 /* A single DS4 instance, independent session caches, optional two-cohort schedule. */
 #define DS4_ANE_BENCH
+#ifdef DS4_PIPE_ZERO
+static int pipe_fused;
+extern void pipe_reduction(int);
+#endif
 static int bench_pack_cap = 8;
 #include "../../ds4.c"
 
@@ -62,6 +66,10 @@ int main(int argc, char **argv) {
             if (!plain || count != 32 || !getenv("DS4_LIVE")) fail("wide pipeline configuration");
             bench_pack_cap = 16;
         }
+        if (getenv("DS4_SEQUENCE") && (!plain || groups != 2 || !getenv("DS4_LIVE") || getenv("DS4_PLE_MATCH")))
+            fail("resident configuration");
+        if (getenv("DS4_SEQUENCE") && strpbrk(getenv("DS4_SEQUENCE"), "wx"))
+            bench_pack_cap = count;
 #endif
         opt.prefill_chunk=128 * bench_pack_cap;
         setenv("DS4_QWEN4_MTP_PREFILL","off",1);

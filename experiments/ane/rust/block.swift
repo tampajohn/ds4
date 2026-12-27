@@ -9,7 +9,7 @@ private final class Block: @unchecked Sendable {
     var planes: UnsafeMutablePointer<Float>!
     var first = 0
     var planeRows = 1024
-    var intervals = [Double](repeating: 0, count: 32)
+    var intervals = [Double](repeating: 0, count: 64)
     var core = 0.0
 
     func run(_ dir: URL) async throws {
@@ -95,7 +95,7 @@ public func liveOpen(_ path: UnsafePointer<CChar>) {
 }
 @_cdecl("block_open")
 public func blockOpen(_ path: UnsafePointer<CChar>, _ rows: UInt32) {
-    precondition(rows == 1024 || rows == 2048)
+    precondition(rows == 1024 || rows == 2048 || rows == 4096)
     block.planeRows = Int(rows)
     let url = URL(fileURLWithPath: String(cString: path))
     Task.detached {
