@@ -14,7 +14,18 @@ OUT = D / "rust-live"
 ORDER = [(4, "gpu"), (4, "pair"), (8, "pair"), (8, "gpu"), (16, "gpu"), (16, "pair")]
 
 
-def run(width, arm, *, block=False, pipeline=None, depth=0, wide=False):
+def run(
+    width,
+    arm,
+    *,
+    block=False,
+    pipeline=None,
+    depth=0,
+    wide=False,
+    merged=False,
+    early=False,
+    build=None,
+):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DS4_")}
     env.update(
         DS4_LIVE="1",
@@ -27,10 +38,14 @@ def run(width, arm, *, block=False, pipeline=None, depth=0, wide=False):
         DS4_JOB_FILE=str(D / "jobs.txt"),
         DS4_PLE_LOGITS=str(OUT / f"ple-{width}-{arm}.f32"),
     )
+    if merged:
+        env["DS4_MERGE_DECODE"] = "1"
+    if early:
+        env["DS4_EARLY_GATHER"] = "1"
     if arm.startswith("match"):
         env.pop("DS4_PLE_LOGITS")
         env["DS4_PLE_MATCH"] = "1"
-    if block and arm != "gpu":
+    if block and not arm.startswith("gpu"):
         env["DS4_PLE_KIND"] = str(
             D / ("block0-half" if "half" in arm else "block0-pair")
         )
@@ -52,7 +67,7 @@ def run(width, arm, *, block=False, pipeline=None, depth=0, wide=False):
     with (OUT / f"{width}-{arm}.log").open("w") as log:
         proc = subprocess.run(
             [
-                D / binary,
+                (build or D) / binary,
                 "ds4flash.gguf",
                 D / "repository.txt",
                 "plain",

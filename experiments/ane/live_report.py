@@ -42,7 +42,10 @@ def replay(r, *, bulk=False, reserve=False):
     capacity = len(r["packs"])
     assert capacity == 8 or (capacity == 16 and width == 16 and bulk)
     packs = [0] * capacity
-    sizes = [0] * 16
+    merged = r.get("merged", 0)
+    assert merged in (0, 1)
+    decode_width = width * (1 + merged)
+    sizes = [0] * (32 if merged else 16)
     calls = mixed = holes = reads = ahead = interleaved = 0
     early = 0
     prev = -1
@@ -94,12 +97,12 @@ def replay(r, *, bulk=False, reserve=False):
             active[i] = t
         assert active
         mixed += len({t.worker for t in active.values()}) == 2
-        for g in range(2):
+        for g in range(1 if merged else 2):
             for spec in (False, True):
                 ids = sorted(
-                    i % width
+                    i % decode_width
                     for i, t in active.items()
-                    if i // width == g
+                    if i // decode_width == g
                     and bool(t.worker or r["arm"] == "metalLive") == spec
                 )
                 if ids:

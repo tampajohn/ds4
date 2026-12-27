@@ -153,7 +153,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         fail("live settings");
     bench_live = true;
     int finished = 0, accepted = 0, proposed = 0, tokens = 0, rows = 0, tick = 0;
-    int packs[17] = {0}, sizes[17] = {0}, mixed = 0, holes = 0;
+    int packs[17] = {0}, sizes[33] = {0}, mixed = 0, holes = 0;
     // Every tick advances at least one request. Each request has at most
     // three 10-step file lookups and three 24-step repair turns.
     double trace[32 * 3 * (10 + 24)][2];
@@ -163,6 +163,11 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         getenv("DS4_GDN_SOCKET") || count > 32)
         fail("Rust live requires plain fixed-cap PLE experiment");
 #endif
+    bool merged = false;
+#ifdef DS4_PIPE_ZERO
+    merged = getenv("DS4_MERGE_DECODE") != NULL;
+#endif
+    const int decode_width = merged ? count : width;
     ple_open(p);
     if (getenv("DS4_GDN_SOCKET")) {
         if (!plain || p->shared) fail("GDN configuration");
@@ -229,14 +234,14 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         // Compact active sessions separately for each worker bank. Ordinary
         // rows can run while the worker is drafting for the other sessions.
         for (int pass = 0; pass < 2; pass++)
-            for (int bank = 0; bank < 2; bank++) {
-                int map[16], b = 0;
-                ds4_decode_item items[16];
+            for (int bank = 0; bank < count / decode_width; bank++) {
+                int map[32], b = 0;
+                ds4_decode_item items[32];
                 bool spec = pass == 0;
 #ifdef DS4_RUST_LIVE
                 if (spec)
                     continue;
-                b = rs_decode(active, bank, width, map);
+                b = rs_decode(active, bank, decode_width, map);
                 for (int j = 0; j < b; j++) {
                     items[j] = batch[map[j]];
                     items[j].token = req[map[j]].parent;
@@ -267,7 +272,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                 if (!b)
                     continue;
                 bench_cohort = bank;
-                int result[16][2], num[16];
+                int result[32][2], num[32];
                 if (spec) {
                     if (!qwen4_graph_native_session_batch_check(items, b, e, true))
                         fail("unsupported live batch");
@@ -373,6 +378,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
            block0.tail_rows, block_shared_rows, block0.fence, block0.service, block0.core, block0.upload);
 #endif
 #ifdef DS4_PIPE_ZERO
+    printf("\"early_rows\":%u,", early_rows);
     pipe_stats(&pipe_totals);
 #endif
     ple_print(p);
@@ -390,8 +396,8 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
            rows / (double)count, tick, mixed, holes, keep);
     for (int k = 1; k <= bench_pack_cap; k++)
         printf("%s%d", k > 1 ? "," : "", packs[k]);
-    printf("],\"sizes\":[");
-    for (int k = 1; k <= 16; k++)
+    printf("],\"merged\":%d,\"sizes\":[", merged);
+    for (int k = 1; k <= (merged ? 32 : 16); k++)
         printf("%s%d", k > 1 ? "," : "", sizes[k]);
     printf("],\"trace\":[");
     for (int i = 0; i < tick; i++)

@@ -88846,7 +88846,7 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
         }
 #ifdef DS4_BLOCK_ZERO
         if (ok && staged && il == 0 && block0.full) {
-            ok = block_tail(g, T);
+            ok = block_tail(g, T, m, ple_ids, &ngrams_staged);
             block_shared = true;
             if (ok) ok = qwen4_graph_moe(g, m, l, il, T);
             block_shared = false;

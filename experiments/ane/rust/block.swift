@@ -118,10 +118,15 @@ public func liveProject(_ n: Int32, _ data: UnsafeMutablePointer<Float>) -> Doub
 // collection and can use the other rows for a separate Metal batch.
 @_cdecl("pipe_start")
 public func pipeStart(_ first: Int32, _ count: Int32, _ data: UnsafeMutablePointer<Float>) {
-    precondition(first >= 0 && count > 0 && count <= 8 && first + count <= block.planeRows / 128)
+    precondition(first >= 0 && count > 0 && first + count <= block.planeRows / 128)
     block.first = Int(first)
     block.planes = data
     block.queue.continuation.yield(-Int(count))
+}
+@_cdecl("pipe_join")
+public func pipeJoin() -> Double {
+    block.done.wait()
+    return block.core
 }
 @_cdecl("pipe_wait")
 public func pipeWait(_ times: UnsafeMutablePointer<Double>) -> Double {

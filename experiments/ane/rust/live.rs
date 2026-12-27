@@ -34,7 +34,7 @@ unsafe extern "C" fn rs_ready(
 // order for parity with the Metal control and the trace replay.
 fn compact(mut active: u32, bank: u32, width: u32, out: &mut [i32]) -> usize {
     let offset = bank * width;
-    active = (active >> offset) & ((1 << width) - 1);
+    active = (active >> offset) & (u32::MAX >> (32 - width));
     let mut n = 0;
     while active != 0 {
         out[n] = (offset + active.trailing_zeros()) as i32;
@@ -46,9 +46,9 @@ fn compact(mut active: u32, bank: u32, width: u32, out: &mut [i32]) -> usize {
 
 #[unsafe(no_mangle)]
 unsafe extern "C" fn rs_decode(active: u32, bank: u32, width: u32, out: *mut i32) -> i32 {
-    assert!(bank <= 1 && (1..=16).contains(&width));
+    assert!(bank <= 1 && (1..=32).contains(&width) && (bank + 1) * width <= 32);
     // The caller supplies uninitialized output storage.
-    let mut ids = [0; 16];
+    let mut ids = [0; 32];
     let n = compact(active, bank, width, &mut ids);
     unsafe { std::ptr::copy_nonoverlapping(ids.as_ptr(), out, n) };
     n as i32
@@ -163,4 +163,11 @@ fn wide_reservation_preserves_order_and_bounds() {
     assert_eq!(ids[0], 31);
     assert_eq!(&ids[1..16], &(0..15).collect::<Vec<_>>());
     assert_eq!(ids[16], -1);
+}
+
+#[test]
+fn merged_decode_includes_highest_bit() {
+    let mut out = [-1; 32];
+    assert_eq!(unsafe { rs_decode(u32::MAX, 0, 32, out.as_mut_ptr()) }, 32);
+    assert_eq!(out, std::array::from_fn(|i| i as i32));
 }

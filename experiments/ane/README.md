@@ -443,3 +443,20 @@ python3 "$a/rust/pipe_table.py" "$d/pipe-wide"
 ```
 
 Use `wide match` for the controlled test or `wide live` for the four continuous runs. Use `wide report` to rescore existing local traces. For an offline audit, pass `experiments/ane/rust/wide-results` to the table script. The wide option doubles staging to 256 MiB and sets a 2,048-row prefill workspace across all four arms. The default experiment continues to use 1,024 rows.
+
+### Balanced live trials
+
+[Original order reversal](rust/paired-results/README.md). Use the same prerequisites as the wide trial. Each pass starts fresh processes. The second pass reverses the seeded first order. Both arms use the same prefill capacity. These experiments leave model outputs and score files under `../ane-ds4`.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+mkdir -p "$d/merged"
+make -j2 -f "$a/Makefile" ANE_DIR="$d/merged" "$d/merged/pipe-rs"
+python3 "$a/rust/paired.py" merged 8 16 32
+python3 "$a/rust/pair_table.py" "$d" merged 8 16 32
+```
+
+The `gpu` control decodes two banks separately. The `gpu_merge` control uses one native decode batch across both banks. The `early` schedule uses the merged decoder and both INT4 Core AI graphs. It submits the block-zero tail before gathering layer 1 n-grams on the host and waits before reusing its planes. The session caches, deadlines, admission cap and repair checks stay the same. The measurement includes synchronization and host work. A row count verifies early gathering coverage, without claiming every host read overlapped device execution.
+
+Use negative concurrency arguments to rescore saved runs. For the original two-arm experiment, build the default `../ane-ds4/pipe-rs` and use `paired 32` in both Python commands. The table script also reads archived summaries without hardware.

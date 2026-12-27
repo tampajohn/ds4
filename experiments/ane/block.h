@@ -31,14 +31,32 @@ static bool block_front(ds4_qwen4_gpu_graph *g, const qwen4_batch_member *mem, i
     return ok;
 }
 
-static bool block_tail(ds4_qwen4_gpu_graph *g, unsigned n) {
+#ifdef DS4_PIPE_ZERO
+extern void pipe_start(int, int, float *);
+extern double pipe_join(void);
+static unsigned early_rows;
+#endif
+static bool block_tail(ds4_qwen4_gpu_graph *g, unsigned n, const ds4_model *m,
+                       const uint32_t *ids, bool *ngrams_staged) {
     double t = now_sec();
     if (!ds4_gpu_end_commands() ||
         !ds4_gpu_tensor_read(g->lin_o, 0, block0.planes + 14528u * block_stride, (uint64_t)n * 4096 * sizeof(float)))
         return false;
     double begin = now_sec();
     block0.fence += begin - t;
-    block0.core += live_project(-(int)(n / 128), block0.planes);
+#ifdef DS4_PIPE_ZERO
+    if (getenv("DS4_EARLY_GATHER")) {
+        pipe_start(0, n / 128, block0.planes);
+        bool loaded = qwen4_batch_stage_ngrams(n, m, g, ids);
+        block0.core += pipe_join();
+        if (!loaded) return false;
+        *ngrams_staged = true;
+        early_rows += n;
+    } else
+#else
+    (void)m; (void)ids; (void)ngrams_staged;
+#endif
+        block0.core += live_project(-(int)(n / 128), block0.planes);
     t = now_sec();
     block0.service += t - begin;
     bool ok = block_write(g->R, 18624, 8192) && block_write(g->mixed, 26816, 2048) &&
