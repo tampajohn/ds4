@@ -88663,6 +88663,9 @@ static bool qwen4_batch_stage_embeddings_ragged(const qwen4_batch_member *mem, i
     return ds4_gpu_tensor_write(g->R, 0, row, (uint64_t)N * hc_dim * sizeof(float)) != 0;
 }
 
+#ifdef DS4_PIPE_ZERO
+#include "experiments/ane/pipe.h"
+#endif
 static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_member *mem, int count, uint32_t N,
                                                            ds4_qwen4_gpu_graph *g, const ds4_model *m,
                                                            const ds4_weights *w) {
@@ -88696,6 +88699,12 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
 #endif
     for (uint32_t il = 0; ok && il < n_trunk; il++) {
         const ds4_layer_weights *l = &w->layer[il];
+#ifdef DS4_PIPE_ZERO
+        if (staged && !il && block0.full && count > 1 && pipe_mode >= PIPE_SERIAL) {
+            ok = pipe_split(g, rowg, m, l, count);
+            continue;
+        }
+#endif
         if (!ngrams_staged && ds4_qwen4_layer_is_ple(il)) {
             ngrams_staged = true;
             ok = (getenv("DS4_QWEN4_NO_NGRAM_OVERLAP") != NULL || ds4_gpu_flush_commands() != 0) &&

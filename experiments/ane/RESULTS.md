@@ -363,3 +363,7 @@ The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust pre
 ## Qwen4 block zero
 
 [The static block split](rust/block-results/README.md) moves the first block's input mixer and projections, output projection, feed-forward mixer and shared expert to two Core AI graphs. Metal keeps the recurrent state, scan and dynamic expert routing. This separate benchmark leaves PLE on Metal. The two-stage INT4 path and GPU-only control both passed all 168 live repairs. The C=16 live runs had large differences in prefix time before any offload. Use the alternating snapshot trials to evaluate whether a placement helps.
+
+## Double-buffered block zero
+
+[The double-buffering trials](rust/pipe-results/README.md) reuse disjoint rows for two session groups. Core AI tail A overlaps Metal scan B, and tail B overlaps Metal experts A. Against a serial split at identical widths, the scan-through-experts interval improved in all eight matched repetitions, with a 13.5% median time reduction. The complete matched cycle improved by only 0.3% and remained 0.7% slower than GPU-only. The split is benchmark-only.

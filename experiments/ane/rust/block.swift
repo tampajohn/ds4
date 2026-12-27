@@ -7,6 +7,8 @@ private final class Block: @unchecked Sendable {
     let queue = AsyncStream<Int>.makeStream()
     let done = DispatchSemaphore(value: 0)
     var planes: UnsafeMutablePointer<Float>!
+    var first = 0
+    var intervals = [Double](repeating: 0, count: 16)
     var core = 0.0
 
     func run(_ dir: URL) async throws {
@@ -36,7 +38,7 @@ private final class Block: @unchecked Sendable {
             for k in 0..<abs(count) {
                 inputs[index].mutableView(as: Float16.self).withUnsafeMutablePointer { p,_,s in
                     for i in 0..<128 {
-                        let r = k*128+i
+                        let r = (first+k)*128+i
                         let dst = p+i*s[0]
                         let x = a+r*2048
                         for j in 0..<2048 { dst[j] = Float16(x[j]) }
@@ -49,13 +51,15 @@ private final class Block: @unchecked Sendable {
                     }
                 }
                 let start = DispatchTime.now().uptimeNanoseconds
+                intervals[2*k] = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) * 1e-9
                 var result = try await fns[index].run(inputs: ["x":inputs[index]])
                 let y = result.remove(result.names.first!)!.ndArray!
                 y.view(as: Float16.self).withUnsafePointer { p,shape,s in
                     precondition(shape[0] == 128 && shape[1] == (tail ? 12292 : 12356) && s[1] == 1)
+                    intervals[2*k+1] = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) * 1e-9
                     core += Double(DispatchTime.now().uptimeNanoseconds - start) * 1e-9
                     for i in 0..<128 {
-                        let r = k*128+i
+                        let r = (first+k)*128+i
                         let src = p+i*s[0]
                         func store(_ plane: Int, _ width: Int, _ first: Int) {
                             let dst = a+plane*1024+r*width
@@ -95,8 +99,25 @@ public func liveOpen(_ path: UnsafePointer<CChar>) {
 }
 @_cdecl("live_project")
 public func liveProject(_ n: Int32, _ data: UnsafeMutablePointer<Float>) -> Double {
+    block.first = 0
     block.planes = data
     block.queue.continuation.yield(Int(n))
     block.done.wait()
+    return block.core
+}
+
+// Exactly one outstanding tail. The caller keeps its rows immutable until
+// collection and can use the other rows for a separate Metal batch.
+@_cdecl("pipe_start")
+public func pipeStart(_ first: Int32, _ count: Int32, _ data: UnsafeMutablePointer<Float>) {
+    precondition(first >= 0 && count > 0 && first + count <= 8)
+    block.first = Int(first)
+    block.planes = data
+    block.queue.continuation.yield(-Int(count))
+}
+@_cdecl("pipe_wait")
+public func pipeWait(_ times: UnsafeMutablePointer<Double>) -> Double {
+    block.done.wait()
+    block.intervals.withUnsafeBufferPointer { times.update(from: $0.baseAddress!, count: 16) }
     return block.core
 }

@@ -372,6 +372,9 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
            "\"tail_s\":%.9f,\"tail_core_s\":%.9f,\"upload_s\":%.9f,", block0.front_rows,
            block0.tail_rows, block_shared_rows, block0.fence, block0.service, block0.core, block0.upload);
 #endif
+#ifdef DS4_PIPE_ZERO
+    pipe_stats(&pipe_totals);
+#endif
     ple_print(p);
     if (p->shared)
         munmap(p->shared, STAGE_BYTES);

@@ -69,3 +69,9 @@ $(ANE_DIR)/libblock.dylib: $(LIVE_RUST)/block.swift
 	xcrun swiftc -O -whole-module-optimization -emit-library $< -o $@ -Xlinker -install_name -Xlinker @rpath/libblock.dylib
 $(ANE_DIR)/block-rs: experiments/ane/bench.c $(wildcard experiments/ane/*.h) ds4.c ds4.h $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a $(ANE_DIR)/libblock.dylib
 	$(CC) $(CFLAGS) -DDS4_RUST_LIVE -DDS4_BLOCK_ZERO -I. -o $@ $< $(filter-out ds4.o,$(CORE_OBJS)) $(ANE_DIR)/libqueue.a -L$(ANE_DIR) -lblock -Wl,-rpath,@executable_path $(METAL_LDLIBS)
+
+$(ANE_DIR)/pipe_metal.o: experiments/ane/pipe_metal.m ds4_metal.m ds4_gpu.h $(wildcard metal/*.metal)
+	mkdir -p $(ANE_DIR)
+	$(CC) $(OBJCFLAGS) -I. -c $< -o $@
+$(ANE_DIR)/pipe-rs: experiments/ane/bench.c $(wildcard experiments/ane/*.h) ds4.c ds4.h $(filter-out ds4.o ds4_metal.o,$(CORE_OBJS)) $(ANE_DIR)/pipe_metal.o $(ANE_DIR)/libqueue.a $(ANE_DIR)/libblock.dylib
+	$(CC) $(CFLAGS) -DDS4_RUST_LIVE -DDS4_BLOCK_ZERO -DDS4_PIPE_ZERO -I. -o $@ $< $(filter-out ds4.o ds4_metal.o,$(CORE_OBJS)) $(ANE_DIR)/pipe_metal.o $(ANE_DIR)/libqueue.a -L$(ANE_DIR) -lblock -Wl,-rpath,@executable_path $(METAL_LDLIBS)

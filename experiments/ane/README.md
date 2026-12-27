@@ -397,3 +397,18 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 Use `block.py report` to replay the local live trials. The table generator also accepts `experiments/ane/rust/block-results` without any model files. The DS4 server does not load these graphs.
+
+### Double-buffered block zero
+
+[Measurements and limitations](rust/pipe-results/README.md). Use the model, repair fixtures, Rust and Core AI toolchain from [the block-zero benchmark](#splitting-qwen4-block-zero). The only compiled model assets needed are the paired INT4 front and tail. The dedicated benchmark links a Metal wrapper to capture command-buffer execution timestamps. It does not change the server build. Run from the checkout root with Python and NumPy. Allow about 730 MiB for logits plus temporary session checkpoint space.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j2 -f "$a/Makefile" "$d/pipe-rs"
+python3 "$a/rust/pipe_run.py"
+python3 "$a/rust/pipe_table.py" "$d/pipe-live"
+python3 -m unittest discover -s "$a" -p 'test_*.py'
+```
+
+Use `pipe_run.py match` for the snapshot experiment, `pipe_run.py live` for the four C=32 runs, or `pipe_run.py report` to rescore local live traces. The driver writes under `../ane-ds4/pipe-live`. The table generator also accepts `experiments/ane/rust/pipe-results` to replay the published measurements without a model.

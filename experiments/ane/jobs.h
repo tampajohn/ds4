@@ -72,6 +72,9 @@ static void job_step(ds4_engine *e, ds4_decode_item *batch, repair_case *cases_w
 #include "flow.h"
 #include "live.h"
 #include "ple_match.h"
+#ifdef DS4_PIPE_ZERO
+#include "pipe_match.h"
+#endif
 static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, int count, int width,
                 int context, bool plain) {
     char err[512] = {0};
@@ -122,6 +125,14 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             ds4_session_load_snapshot(batch[i].session, &snapshot, err, sizeof(err)))
             fail(err);
     }
+#ifdef DS4_PIPE_ZERO
+    if (getenv("DS4_PLE_MATCH") && plain)
+        return pipe_match(e, opt->context_size, &snapshot, batch, cases, count);
+    if (!getenv("DS4_PIPE_MODE")) fail("missing pipeline mode");
+    pipe_mode = atoi(getenv("DS4_PIPE_MODE"));
+    if (pipe_mode < 0 || pipe_mode > 3 || !!pipe_mode != !!getenv("DS4_PLE_KIND"))
+        fail("invalid pipeline mode");
+#endif
     if (getenv("DS4_PLE_MATCH") && plain)
         return ple_match(e, opt->context_size, &snapshot, batch, cases, count);
     ds4_session_snapshot_free(&snapshot);

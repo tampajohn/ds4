@@ -14,7 +14,7 @@ OUT = D / "rust-live"
 ORDER = [(4, "gpu"), (4, "pair"), (8, "pair"), (8, "gpu"), (16, "gpu"), (16, "pair")]
 
 
-def run(width, arm, *, block=False):
+def run(width, arm, *, block=False, pipeline=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DS4_")}
     env.update(
         DS4_LIVE="1",
@@ -38,11 +38,15 @@ def run(width, arm, *, block=False):
             env["DS4_FRONT_ONLY"] = "1"
     elif arm in ("pair", "match"):
         env["DS4_PLE_KIND"] = str(D / "ple-pair.aimodel")
+    binary = "block-rs" if block else "live-rs"
+    if pipeline is not None:
+        binary = "pipe-rs"
+        env["DS4_PIPE_MODE"] = str(pipeline)
     print("start", width * 2, arm, flush=True)
     with (OUT / f"{width}-{arm}.log").open("w") as log:
         proc = subprocess.run(
             [
-                D / ("block-rs" if block else "live-rs"),
+                D / binary,
                 "ds4flash.gguf",
                 D / "repository.txt",
                 "plain",
