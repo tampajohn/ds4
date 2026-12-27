@@ -8,7 +8,8 @@ private final class Block: @unchecked Sendable {
     let done = DispatchSemaphore(value: 0)
     var planes: UnsafeMutablePointer<Float>!
     var first = 0
-    var intervals = [Double](repeating: 0, count: 16)
+    var planeRows = 1024
+    var intervals = [Double](repeating: 0, count: 32)
     var core = 0.0
 
     func run(_ dir: URL) async throws {
@@ -43,9 +44,9 @@ private final class Block: @unchecked Sendable {
                         let x = a+r*2048
                         for j in 0..<2048 { dst[j] = Float16(x[j]) }
                         if tail {
-                            let y = a+14528*1024+r*4096
+                            let y = a+14528*planeRows+r*4096
                             for j in 0..<4096 { dst[2048+j] = Float16(y[j]) }
-                            let inj = a+14400*1024+r*128
+                            let inj = a+14400*planeRows+r*128
                             for j in 0..<4 { dst[6144+j] = Float16(inj[j]) }
                         }
                     }
@@ -62,7 +63,7 @@ private final class Block: @unchecked Sendable {
                         let r = (first+k)*128+i
                         let src = p+i*s[0]
                         func store(_ plane: Int, _ width: Int, _ first: Int) {
-                            let dst = a+plane*1024+r*width
+                            let dst = a+plane*planeRows+r*width
                             for j in 0..<width { dst[j] = Float(src[first+j]) }
                         }
                         if tail {
@@ -76,7 +77,7 @@ private final class Block: @unchecked Sendable {
                             store(14368,32,12320)
                         }
                         // Metal sums 32 partial vectors. The other 31 stay zero.
-                        let inj = a+14400*1024+r*128
+                        let inj = a+14400*planeRows+r*128
                         for j in 0..<4 { inj[j] = Float(src[(tail ? 12288 : 12352)+j]) }
                     }
                 }
@@ -90,6 +91,12 @@ private final class Block: @unchecked Sendable {
 private let block = Block()
 @_cdecl("live_open")
 public func liveOpen(_ path: UnsafePointer<CChar>) {
+    blockOpen(path, 1024)
+}
+@_cdecl("block_open")
+public func blockOpen(_ path: UnsafePointer<CChar>, _ rows: UInt32) {
+    precondition(rows == 1024 || rows == 2048)
+    block.planeRows = Int(rows)
     let url = URL(fileURLWithPath: String(cString: path))
     Task.detached {
         do { try await block.run(url) }
@@ -99,6 +106,7 @@ public func liveOpen(_ path: UnsafePointer<CChar>) {
 }
 @_cdecl("live_project")
 public func liveProject(_ n: Int32, _ data: UnsafeMutablePointer<Float>) -> Double {
+    precondition(abs(Int(n)) <= block.planeRows / 128)
     block.first = 0
     block.planes = data
     block.queue.continuation.yield(Int(n))
@@ -110,7 +118,7 @@ public func liveProject(_ n: Int32, _ data: UnsafeMutablePointer<Float>) -> Doub
 // collection and can use the other rows for a separate Metal batch.
 @_cdecl("pipe_start")
 public func pipeStart(_ first: Int32, _ count: Int32, _ data: UnsafeMutablePointer<Float>) {
-    precondition(first >= 0 && count > 0 && first + count <= 8)
+    precondition(first >= 0 && count > 0 && count <= 8 && first + count <= block.planeRows / 128)
     block.first = Int(first)
     block.planes = data
     block.queue.continuation.yield(-Int(count))

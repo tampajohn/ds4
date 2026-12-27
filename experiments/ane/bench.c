@@ -1,5 +1,6 @@
 /* A single DS4 instance, independent session caches, optional two-cohort schedule. */
 #define DS4_ANE_BENCH
+static int bench_pack_cap = 8;
 #include "../../ds4.c"
 
 static void fail(const char *what) {
@@ -56,7 +57,13 @@ int main(int argc, char **argv) {
         if (getenv("DS4_BENCH_MAP")) fail("mapped n-grams unsupported for jobs");
         if (context<2048 || context>32768) fail("context");
         opt.context_size=context+1024;
-        opt.prefill_chunk=1024;
+#ifdef DS4_PIPE_ZERO
+        if (getenv("DS4_WIDE")) {
+            if (!plain || count != 32 || !getenv("DS4_LIVE")) fail("wide pipeline configuration");
+            bench_pack_cap = 16;
+        }
+#endif
+        opt.prefill_chunk=128 * bench_pack_cap;
         setenv("DS4_QWEN4_MTP_PREFILL","off",1);
     }
     opt.ngrams_in_ram=getenv("DS4_BENCH_RAM")!=NULL;

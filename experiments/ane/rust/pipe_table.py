@@ -47,15 +47,19 @@ def verify(p, mode, packs, rows):
 
 
 def cycles(match):
-    assert match["c"] == 16 and len(match["cycles"]) == 9
+    assert match["c"] in (16, 32) and len(match["cycles"]) == 9
+    assert not match.get("sweep")
+    width = match["c"] // 2
     for i, c in enumerate(match["cycles"]):
         assert tuple(x["mode"] for x in c["runs"]) == ORDERS[i % 4]
         for r in c["runs"]:
             assert 0 < r["admission"] + r["decode"] <= r["seconds"] + 1e-7
-            verify(r["pipeline"], r["mode"], 1, 1024)
+            if width == 16:
+                assert r["pipeline"]["depth"] == 1
+            verify(r["pipeline"], r["mode"], 1, width * 128)
         assert [x["mode"] for x in c["comparisons"]] == [0, 1, 2]
         for diff in c["comparisons"]:
-            assert 0 <= diff["top"] <= diff["scores"] <= 16
+            assert 0 <= diff["top"] <= diff["scores"] <= match["c"]
         assert c["comparisons"][2]["state_equal"] and not c["comparisons"][2]["scores"]
     return [sorted(c["runs"], key=lambda r: r["mode"]) for c in match["cycles"][1:]]
 
@@ -72,12 +76,16 @@ def live_row(r):
     assert r["passed"] == sum(r["passed_by_wave"]) <= r["opened"] <= 96
     assert r["tok_s"] == r["tokens"] / r["seconds"]
     assert r["tasks_min"] == 60 * r["passed"] / r["seconds"]
-    counts = r["packs"][1:]
+    wide = len(r["packs"]) == 16
+    if wide:
+        assert r["pipeline"]["depth"] == 1
+    first = 9 if wide else 2
+    counts = r["packs"][first - 1 :]
     verify(
         r["pipeline"],
         arm,
         sum(counts),
-        128 * sum(n * k for n, k in enumerate(counts, 2)),
+        128 * sum(n * k for n, k in enumerate(counts, first)),
     )
 
 
@@ -91,7 +99,7 @@ def tables(match, rows):
     times = [[c[i]["seconds"] for c in measured] for i in range(4)]
     split, overlap = ([c[i]["pipeline"] for c in measured] for i in (2, 3))
     print(
-        "| C=16 interval | Control ms | Concurrent ms | Paired time change | Faster | Range |"
+        f"| C={match['c']} interval | Control ms | Concurrent ms | Paired time change | Faster | Range |"
     )
     print("|:---|---:|---:|---:|---:|:---|")
 
@@ -109,12 +117,14 @@ def tables(match, rows):
         row("Cycle vs " + LABELS[i], times[i], times[3])
     print()
     print(
-        "| C=16 overlap window | Metal ms | Core AI ms | Overlap ms | Core AI covered |"
+        f"| C={match['c']} overlap window | Metal ms | Core AI ms | Overlap ms | Core AI covered |"
     )
     print("|:---|---:|---:|---:|---:|")
     depth = overlap[0].get("depth", 0)
     second = "Tail B with experts A"
-    if depth:
+    if depth == 1:
+        second += " and layer 1"
+    elif depth:
         second += f" and layers 1–{depth}"
     for j, title in enumerate(("Tail A with scan B", second)):
 
@@ -133,6 +143,7 @@ def tables(match, rows):
     )
     print("|:---|---:|---:|---:|---:|---:|---:|---:|")
     for name, r in zip(LABELS, rows, strict=True):
+        assert len(r["packs"]) == match["c"] // 2
         live_row(r)
         p = r["pipeline"]
         print(

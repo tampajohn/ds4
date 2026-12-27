@@ -39,7 +39,9 @@ def replay(r, *, bulk=False, reserve=False):
     cursor = [0] * len(sessions)
     cold = {}
     returns = []
-    packs = [0] * 8
+    capacity = len(r["packs"])
+    assert capacity == 8 or (capacity == 16 and width == 16 and bulk)
+    packs = [0] * capacity
     sizes = [0] * 16
     calls = mixed = holes = reads = ahead = interleaved = 0
     early = 0
@@ -52,7 +54,7 @@ def replay(r, *, bulk=False, reserve=False):
             for i, s in enumerate(sessions)
             if i not in active and cursor[i] < 6 and s[cursor[i]].due <= now
         )
-        cap = 4 if active and ms > 85 and not bulk else min(width, 8)
+        cap = 4 if active and ms > 85 and not bulk else min(width, capacity)
         if reserve and waiting:
             # A pack reserved before the previous decode may be smaller
             # than the current queue. Enforce oldest-first and full use

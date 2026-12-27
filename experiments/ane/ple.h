@@ -1,14 +1,14 @@
 #ifdef DS4_BLOCK_ZERO
-#define STAGE_BYTES (128u << 20)
+#define STAGE_BYTES (block_stride << 17)
 #else
 #define STAGE_BYTES (48u << 20)
 #endif
 /* One outstanding suffix pack. Inputs are derived from a copy of each
  * session's history. Only DS4's ordinary embedding pass advances it. */
 typedef struct {
-    int n, ids[8], tokens[8][128], fd;
+    int n, ids[16], tokens[16][128], fd;
     float *shared, *logits;
-    uint32_t rows[1024 * DS4_MAX_PLE_HEADS];
+    uint32_t rows[2048 * DS4_MAX_PLE_HEADS];
     double decode_start, decode_end, wait, prep, copy;
     double events[192][7];
     int calls;
@@ -23,7 +23,11 @@ extern void *rs_open(void);
 extern void rs_submit(void *, const void *, const uint32_t *, int, float *);
 extern void rs_finish(void *, double *);
 extern void rs_close(void *);
+#ifdef DS4_BLOCK_ZERO
+extern void block_open(const char *, uint32_t);
+#else
 extern void live_open(const char *);
+#endif
 extern double live_project(int, float *);
 
 double live_time(void) { return now_sec(); }
@@ -49,7 +53,11 @@ static void ple_open(ple_pack *p) {
 #ifdef DS4_RUST_LIVE
     if (DS4_N_EMBD != 2048 || DS4_N_HC != 4 || DS4_N_PLE_HEADS != 16)
         fail("Rust PLE shape");
+#ifdef DS4_BLOCK_ZERO
+    block_open(getenv("DS4_PLE_KIND"), block_stride);
+#else
     live_open(getenv("DS4_PLE_KIND"));
+#endif
     p->queue = rs_open();
 #ifdef DS4_BLOCK_ZERO
     if (DS4_N_PLE_LAYER != 1 || DS4_N_HC_LOWRANK != 256 || DS4_N_LIN_CONV_DIM != 8192 ||
@@ -70,7 +78,7 @@ static void ple_open(ple_pack *p) {
 
 static void ple_prepare(ple_pack *p, ds4_engine *e, request_state *req, repair_case *cases, int count,
                         int *ids, int n) {
-    if (p->n || n < 1 || n > 8)
+    if (p->n || n < 1 || n > bench_pack_cap)
         fail("PLE reservation");
     double begin = now_sec();
     p->n = n;

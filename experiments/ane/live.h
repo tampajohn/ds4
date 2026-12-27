@@ -82,9 +82,9 @@ static void live_tokens(ds4_engine *e, repair_case *job, int turn, int *storage)
 static void live_admit(ds4_engine *e, int ctx, request_state *req, ds4_decode_item *batch, repair_case *cases,
                        int count, int *ids, int n, int tick, double start, bool worker, flow_metrics *metrics,
                        double *admission, ple_pack *p) {
-    int lengths[8];
-    const int *suffix[8];
-    ds4_decode_item packed[8];
+    int lengths[16];
+    const int *suffix[16];
+    ds4_decode_item packed[16];
     for (int j = 0; j < n; j++) {
         int id = ids[j];
         resume_row(e, ctx, batch + id, &req[id].cold, metrics);
@@ -153,7 +153,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
         fail("live settings");
     bench_live = true;
     int finished = 0, accepted = 0, proposed = 0, tokens = 0, rows = 0, tick = 0;
-    int packs[9] = {0}, sizes[17] = {0}, mixed = 0, holes = 0;
+    int packs[17] = {0}, sizes[17] = {0}, mixed = 0, holes = 0;
     // Every tick advances at least one request. Each request has at most
     // three 10-step file lookups and three 24-step repair turns.
     double trace[32 * 3 * (10 + 24)][2];
@@ -177,11 +177,11 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
             memcpy(req[i].history, batch[i].session->qwen4_graph.ple_prev, sizeof(req[i].history));
     double admission = 0, decode = 0, load_ms = 0, start = now_sec();
     while (finished < count) {
-        int ids[8], hot = 0;
+        int ids[16], hot = 0;
         for (int i = 0; i < count; i++)
             hot += req[i].active;
         double now = now_sec() - start;
-        int cap = width < 8 ? width : 8;
+        int cap = width < bench_pack_cap ? width : bench_pack_cap;
         if (hot && load_ms > 85 && !getenv("DS4_FLOW_BULK"))
             cap = 4;
         int n = live_ready(req, count, now, p->n ? p->n : cap, ids);
@@ -208,7 +208,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
                 m.interleaved++;
         }
         if (reserve) {
-            int next[8];
+            int next[16];
             double prep = now_sec();
             int k = live_ready(req, count, prep - start, cap, next);
             if (k)
@@ -388,7 +388,7 @@ static int live_jobs(ds4_engine *e, int ctx, int context, int width, bool plain,
     free(p);
     printf("\"waves\":3,\"rounds\":%.8f,\"ticks\":%d,\"mixed\":%d,\"remapped\":%d,\"keep\":%d,\"packs\":[",
            rows / (double)count, tick, mixed, holes, keep);
-    for (int k = 1; k <= 8; k++)
+    for (int k = 1; k <= bench_pack_cap; k++)
         printf("%s%d", k > 1 ? "," : "", packs[k]);
     printf("],\"sizes\":[");
     for (int k = 1; k <= 16; k++)

@@ -6,11 +6,6 @@ import sys
 
 import live
 
-depth = 0
-if len(sys.argv) > 1 and sys.argv[1] in ("1", "2"):
-    depth = int(sys.argv.pop(1))
-live.OUT = live.D / (f"pipe-depth-{depth}" if depth else "pipe-live")
-live.OUT.mkdir(exist_ok=True)
 arms = ["gpu", "whole", "split", "overlap"]
 
 
@@ -47,15 +42,25 @@ def report():
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args == ["compare"]:
-        live.run(8, "match-depth", block=True, pipeline=3, depth=depth)
+    variant = args.pop(0) if args and args[0] in ("1", "2", "wide") else ""
+    wide = variant == "wide"
+    depth = 1 if wide else int(variant or 0)
+    directory = f"pipe-depth-{depth}" if depth else "pipe-live"
+    live.OUT = live.D / ("pipe-wide" if wide else directory)
+    live.OUT.mkdir(exist_ok=True)
+    if args == ["compare"] and not wide:
+        live.run(8, "match-depth", block=True, pipeline=3, depth=depth, wide=wide)
         sys.exit()
     if not args or args == ["match"]:
-        live.run(8, "match", block=True, pipeline=3, depth=depth)
+        live.run(
+            16 if wide else 8, "match", block=True, pipeline=3, depth=depth, wide=wide
+        )
     if not args or args == ["live"]:
         for arm in ("whole", "overlap", "split", "gpu"):
-            live.run(16, arm, block=True, pipeline=arms.index(arm), depth=depth)
+            live.run(
+                16, arm, block=True, pipeline=arms.index(arm), depth=depth, wide=wide
+            )
     if args in ([], ["report"], ["live"]):
         report()
     elif args != ["match"]:
-        raise SystemExit("usage: pipe_run.py [1|2] [match|live|report|compare]")
+        raise SystemExit("usage: pipe_run.py [1|2|wide] [match|live|report|compare]")

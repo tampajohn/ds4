@@ -80,7 +80,7 @@ static bool pipe_scan(pipe_lane a, ds4_qwen4_gpu_graph *sessions, const ds4_mode
     ds4_qwen4_gpu_graph *g = a.g;
     return pipe_recurrent(a, sessions, m, l, 0) &&
            pipe_end(interval) && ds4_gpu_tensor_read(g->lin_o, 0,
-               block0.planes + 14528u * 1024 + a.first * 128u * 4096, (uint64_t)a.rows * 4096 * 4);
+               block0.planes + 14528u * block_stride + a.first * 128u * 4096, (uint64_t)a.rows * 4096 * 4);
 }
 
 // The prefill workspaces keep R, PLE and recurrent rows at their original
@@ -124,7 +124,7 @@ static bool pipe_experts(pipe_lane a, ds4_qwen4_gpu_graph *sessions, const ds4_m
                          const ds4_weights *w, double *interval) {
     double t = now_sec();
 #define SEND(name,plane,width) ds4_gpu_tensor_write(a.g->name, 0, \
-    block0.planes + (plane)*1024u + a.first*128u*(width), (uint64_t)a.rows*(width)*sizeof(float))
+    block0.planes + (plane)*block_stride + a.first*128u*(width), (uint64_t)a.rows*(width)*sizeof(float))
     bool ok = SEND(R,18624,8192) && SEND(mixed,26816,2048) && SEND(sh_out,28864,2048) &&
               SEND(inj,14400,128);
 #undef SEND
@@ -152,7 +152,7 @@ static bool pipe_split(ds4_qwen4_gpu_graph *g, ds4_qwen4_gpu_graph *sessions,
                        const ds4_model *m, const ds4_weights *w, unsigned count, const uint32_t *ids) {
     const ds4_layer_weights *l = &w->layer[0];
     double begin = now_sec(), gpu[4][2] = {{0}};
-    unsigned cut = count / 2;
+    unsigned cut = bench_pack_cap == 16 ? 8 : count / 2;
     pipe_lane a = pipe_view(g, 0, cut), b = pipe_view(g, cut, count - cut);
     bool parallel = pipe_mode == PIPE_OVERLAP;
     bool ok = pipe_scan(a, sessions, m, l, gpu[0]);

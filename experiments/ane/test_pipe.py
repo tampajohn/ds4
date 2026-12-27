@@ -51,3 +51,29 @@ class PipelineTest(unittest.TestCase):
         for c in cycles(self.match):
             self.assertEqual(c[2]["pipeline"]["overlap"], [0, 0])
             self.assertGreater(min(c[3]["pipeline"]["overlap"]), 0)
+
+
+class WidePipelineTest(PipelineTest):
+    def setUp(self):
+        self.root = Path(__file__).parent / "rust" / "wide-results"
+        self.match, self.rows = load(self.root)
+
+    def test_full_width(self):
+        self.assertEqual(self.match["c"], 32)
+        for group in cycles(self.match):
+            for r in group[2:]:
+                self.assertEqual(r["pipeline"]["rows"], 2048)
+        for r in self.rows[2:]:
+            self.assertEqual(len(r["packs"]), 16)
+            self.assertGreater(r["packs"][-1], 0)
+            self.assertEqual(r["pipeline"]["packs"], sum(r["packs"][8:]))
+
+    def test_reject_narrow_cycle(self):
+        self.match["cycles"][1]["runs"][1]["pipeline"]["rows"] = 1024
+        with self.assertRaises(AssertionError):
+            cycles(self.match)
+
+    def test_reject_wrong_rejoin(self):
+        self.rows[3]["pipeline"]["depth"] = 2
+        with self.assertRaises(AssertionError):
+            live_row(self.rows[3])

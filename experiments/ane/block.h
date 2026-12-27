@@ -1,5 +1,6 @@
 /* Experimental static sides of block zero. Never redirect decode. Offsets
- * are in units of 1024 floats and match rust/block.swift. */
+ * are in units of block_stride floats and match rust/block.swift. */
+#define block_stride (128u * bench_pack_cap)
 extern double live_project(int, float *);
 static struct {
     float *planes;
@@ -10,12 +11,12 @@ static struct {
 } block0;
 
 static bool block_write(ds4_gpu_tensor *dst, unsigned plane, unsigned width) {
-    return ds4_gpu_tensor_write(dst, 0, block0.planes + 1024u * plane,
+    return ds4_gpu_tensor_write(dst, 0, block0.planes + block_stride * plane,
                                 (uint64_t)block0.n * width * sizeof(float));
 }
 
 static bool block_front(ds4_qwen4_gpu_graph *g, const qwen4_batch_member *mem, int count, unsigned n) {
-    if (!block0.planes || block0.n != n || n != 128u * count || n > 1024)
+    if (!block0.planes || block0.n != n || n != 128u * count || n > block_stride)
         return false;
     for (int i = 0; i < count; i++)
         if (!mem[i].suffix || mem[i].n != 128 || mem[i].row0 != 128u * i ||
@@ -33,7 +34,7 @@ static bool block_front(ds4_qwen4_gpu_graph *g, const qwen4_batch_member *mem, i
 static bool block_tail(ds4_qwen4_gpu_graph *g, unsigned n) {
     double t = now_sec();
     if (!ds4_gpu_end_commands() ||
-        !ds4_gpu_tensor_read(g->lin_o, 0, block0.planes + 14528u * 1024, (uint64_t)n * 4096 * sizeof(float)))
+        !ds4_gpu_tensor_read(g->lin_o, 0, block0.planes + 14528u * block_stride, (uint64_t)n * 4096 * sizeof(float)))
         return false;
     double begin = now_sec();
     block0.fence += begin - t;

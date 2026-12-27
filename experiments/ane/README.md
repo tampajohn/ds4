@@ -428,3 +428,18 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 The first argument selects how many additional recurrent layers to process separately. Omit it for the original block-zero test. Values 1 and 2 write to separate local directories. The optional second argument accepts `match` for the primary snapshot trial, `live` for C=32, `report` to rescore saved live files, or `compare` to rotate the rejoin point in one process. The depth report also accepts `experiments/ane/rust/depth-results` without model weights. The benchmark is separate from DS4 serving.
+
+### Two groups of eight at C=32
+
+[Measurements and checks](rust/wide-results/README.md). This variant reuses the paired INT4 assets and fixtures from the preceding experiment. Run from the DS4 root.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j2 -f "$a/Makefile" "$d/pipe-rs"
+python3 "$a/rust/wide_probe.py"
+python3 "$a/rust/pipe_run.py" wide
+python3 "$a/rust/pipe_table.py" "$d/pipe-wide"
+```
+
+Use `wide match` for the controlled test or `wide live` for the four continuous runs. Use `wide report` to rescore existing local traces. For an offline audit, pass `experiments/ane/rust/wide-results` to the table script. The wide option doubles staging to 256 MiB and sets a 2,048-row prefill workspace across all four arms. The default experiment continues to use 1,024 rows.

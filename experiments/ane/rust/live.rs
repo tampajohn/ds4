@@ -20,7 +20,7 @@ unsafe extern "C" fn rs_ready(
     cap: i32,
     out: *mut i32,
 ) -> i32 {
-    assert!((1..=32).contains(&count) && (1..=8).contains(&cap));
+    assert!((1..=32).contains(&count) && (1..=16).contains(&cap));
     let ids = ready(
         unsafe { std::slice::from_raw_parts(times, count as usize) },
         now,
@@ -110,7 +110,7 @@ mod worker {
         planes: *mut f32,
     ) {
         let q = unsafe { &mut *q };
-        assert!(!q.busy && (1..=8).contains(&n));
+        assert!(!q.busy && (1..=16).contains(&n));
         q.busy = true;
         q.tx.send(Job {
             engine,
@@ -151,4 +151,16 @@ fn holes_and_last_slot() {
     assert_eq!(compact(bits, 1, 16, &mut out), 2);
     assert_eq!(out[..2], [16, 31]);
     assert_eq!(compact(0, 0, 4, &mut out), 0);
+}
+
+#[test]
+fn wide_reservation_preserves_order_and_bounds() {
+    let mut due = [0.1; 32];
+    due[31] = 0.;
+    let mut ids = [-1; 17];
+    let n = unsafe { rs_ready(due.as_ptr(), 32, 0.1, 16, ids.as_mut_ptr()) };
+    assert_eq!(n, 16);
+    assert_eq!(ids[0], 31);
+    assert_eq!(&ids[1..16], &(0..15).collect::<Vec<_>>());
+    assert_eq!(ids[16], -1);
 }

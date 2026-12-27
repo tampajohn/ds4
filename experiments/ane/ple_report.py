@@ -31,7 +31,7 @@ def validate(r):
     for tick, event in zip(sorted(packs), r["events"]):
         n, b, e, core, d0, d1, loaded = event
         turns = packs[tick]
-        assert len(turns) == n and 1 <= n <= min(8, c // 2)
+        assert len(turns) == n and 1 <= n <= min(len(r["packs"]), c // 2)
         assert last <= b <= e <= loaded <= min(t[2] for t in turns)
         assert max(t[0] for t in turns) <= b
         assert 0 <= core <= e - b + 1e-7
