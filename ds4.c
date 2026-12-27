@@ -88701,7 +88701,11 @@ static bool qwen4_graph_encode_native_session_batch_ragged(const qwen4_batch_mem
         const ds4_layer_weights *l = &w->layer[il];
 #ifdef DS4_PIPE_ZERO
         if (staged && !il && block0.full && count > 1 && pipe_mode >= PIPE_SERIAL) {
-            ok = pipe_split(g, rowg, m, l, count);
+            ok = pipe_split(g, rowg, m, w, count, ple_ids);
+            if (pipe_depth) {
+                ngrams_staged = true;
+                il += pipe_depth;
+            }
             continue;
         }
 #endif

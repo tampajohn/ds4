@@ -14,7 +14,7 @@ OUT = D / "rust-live"
 ORDER = [(4, "gpu"), (4, "pair"), (8, "pair"), (8, "gpu"), (16, "gpu"), (16, "pair")]
 
 
-def run(width, arm, *, block=False, pipeline=None):
+def run(width, arm, *, block=False, pipeline=None, depth=0):
     env = {k: v for k, v in os.environ.items() if not k.startswith("DS4_")}
     env.update(
         DS4_LIVE="1",
@@ -42,6 +42,10 @@ def run(width, arm, *, block=False, pipeline=None):
     if pipeline is not None:
         binary = "pipe-rs"
         env["DS4_PIPE_MODE"] = str(pipeline)
+        if arm == "match-depth":
+            env["DS4_PIPE_COMPARE"] = "1"
+        if depth:
+            env["DS4_PIPE_DEPTH"] = str(depth)
     print("start", width * 2, arm, flush=True)
     with (OUT / f"{width}-{arm}.log").open("w") as log:
         proc = subprocess.run(

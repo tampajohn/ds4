@@ -1,0 +1,1373 @@
+{
+  "c": 16,
+  "cycles": [
+    {
+      "runs": [
+        {
+          "mode": 0,
+          "seconds": 1.053115,
+          "admission": 0.978648,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.074313
+        },
+        {
+          "mode": 1,
+          "seconds": 1.400755,
+          "admission": 1.295887,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.104732
+        },
+        {
+          "mode": 3,
+          "seconds": 1.117234,
+          "admission": 1.050655,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.029395584,
+            "read_overlap": 0.019845083,
+            "seconds": 0.079872,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000813667,
+              0.000837042,
+              0.021818458,
+              0.021966625
+            ],
+            "core": [
+              0.021103999,
+              0.022351042
+            ],
+            "overlap": [
+              0.000821417,
+              0.020498875
+            ],
+            "wait": [
+              2e-06,
+              0.000402
+            ]
+          },
+          "decode": 0.066381
+        },
+        {
+          "mode": 2,
+          "seconds": 1.260386,
+          "admission": 1.176663,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.052252959,
+            "read_overlap": 0.0,
+            "seconds": 0.155122,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.0011055,
+              0.000918333,
+              0.023607,
+              0.023885625
+            ],
+            "core": [
+              0.020933333,
+              0.023616041
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.022681,
+              0.024887
+            ]
+          },
+          "decode": 0.08359
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 1,
+          "seconds": 1.194531,
+          "admission": 1.115164,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.079241
+        },
+        {
+          "mode": 2,
+          "seconds": 1.138917,
+          "admission": 1.070658,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.030488042,
+            "read_overlap": 0.0,
+            "seconds": 0.130752,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.001010792,
+              0.000919,
+              0.02205975,
+              0.022195208
+            ],
+            "core": [
+              0.022993083,
+              0.021611624
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.025028,
+              0.023512
+            ]
+          },
+          "decode": 0.068117
+        },
+        {
+          "mode": 0,
+          "seconds": 1.217896,
+          "admission": 1.135635,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.082125
+        },
+        {
+          "mode": 3,
+          "seconds": 1.125968,
+          "admission": 1.058435,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.027136542,
+            "read_overlap": 0.020693542,
+            "seconds": 0.081564,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.001665125,
+              0.00087925,
+              0.022771583,
+              0.024137042
+            ],
+            "core": [
+              0.02187325,
+              0.022725042
+            ],
+            "overlap": [
+              0.000866125,
+              0.020823166
+            ],
+            "wait": [
+              1e-06,
+              2e-06
+            ]
+          },
+          "decode": 0.067392
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 2,
+          "seconds": 1.061661,
+          "admission": 1.002696,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.026384583,
+            "read_overlap": 0.0,
+            "seconds": 0.116131,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000791125,
+              0.000908125,
+              0.019505875,
+              0.0193575
+            ],
+            "core": [
+              0.020838625,
+              0.019633459
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.022332,
+              0.02136
+            ]
+          },
+          "decode": 0.058804
+        },
+        {
+          "mode": 3,
+          "seconds": 1.131735,
+          "admission": 1.049854,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.038343792,
+            "read_overlap": 0.022916083,
+            "seconds": 0.093349,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.0009315,
+              0.000937917,
+              0.02371675,
+              0.02368275
+            ],
+            "core": [
+              0.024586958,
+              0.024003459
+            ],
+            "overlap": [
+              0.000937917,
+              0.022488542
+            ],
+            "wait": [
+              2e-06,
+              0.000755
+            ]
+          },
+          "decode": 0.081751
+        },
+        {
+          "mode": 1,
+          "seconds": 1.083307,
+          "admission": 0.99278,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.090383
+        },
+        {
+          "mode": 0,
+          "seconds": 0.986938,
+          "admission": 0.904375,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.082326
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 3,
+          "seconds": 1.003123,
+          "admission": 0.9218,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.044747083,
+            "read_overlap": 0.022749166,
+            "seconds": 0.098149,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000810458,
+              0.000857875,
+              0.023080542,
+              0.021855375
+            ],
+            "core": [
+              0.024127374,
+              0.024508001
+            ],
+            "overlap": [
+              0.000857875,
+              0.021881001
+            ],
+            "wait": [
+              2e-06,
+              0.001163
+            ]
+          },
+          "decode": 0.081186
+        },
+        {
+          "mode": 0,
+          "seconds": 0.92871,
+          "admission": 0.855412,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.073165
+        },
+        {
+          "mode": 2,
+          "seconds": 1.129093,
+          "admission": 1.051319,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.061835834,
+            "read_overlap": 0.0,
+            "seconds": 0.23383,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.001031583,
+              0.000785667,
+              0.019980042,
+              0.01973175
+            ],
+            "core": [
+              0.026476166,
+              0.072189876
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.02824,
+              0.075649
+            ]
+          },
+          "decode": 0.077636
+        },
+        {
+          "mode": 1,
+          "seconds": 1.043244,
+          "admission": 0.955837,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.087265
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 0,
+          "seconds": 0.990784,
+          "admission": 0.912782,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.077863
+        },
+        {
+          "mode": 1,
+          "seconds": 0.963271,
+          "admission": 0.880071,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.082791
+        },
+        {
+          "mode": 3,
+          "seconds": 1.098287,
+          "admission": 1.012762,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.08609675,
+            "read_overlap": 0.032086626,
+            "seconds": 0.147944,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000941708,
+              0.000931583,
+              0.0220565,
+              0.02181875
+            ],
+            "core": [
+              0.034972334,
+              0.028941333
+            ],
+            "overlap": [
+              0.000839375,
+              0.020528083
+            ],
+            "wait": [
+              1e-06,
+              0.006077
+            ]
+          },
+          "decode": 0.085381
+        },
+        {
+          "mode": 2,
+          "seconds": 0.984553,
+          "admission": 0.912022,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.056355542,
+            "read_overlap": 0.0,
+            "seconds": 0.164234,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000730042,
+              0.000773083,
+              0.019055625,
+              0.018370083
+            ],
+            "core": [
+              0.023347293,
+              0.026992917
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.024661,
+              0.029462
+            ]
+          },
+          "decode": 0.072194
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 1,
+          "seconds": 0.98993,
+          "admission": 0.896527,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.093264
+        },
+        {
+          "mode": 2,
+          "seconds": 0.983275,
+          "admission": 0.907159,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.03477475,
+            "read_overlap": 0.0,
+            "seconds": 0.133272,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000819,
+              0.000940125,
+              0.02017825,
+              0.021043792
+            ],
+            "core": [
+              0.023964166,
+              0.023042251
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.025536,
+              0.02432
+            ]
+          },
+          "decode": 0.075978
+        },
+        {
+          "mode": 0,
+          "seconds": 0.996994,
+          "admission": 0.919673,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.077125
+        },
+        {
+          "mode": 3,
+          "seconds": 1.019293,
+          "admission": 0.9439,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.075146125,
+            "read_overlap": 0.030075625,
+            "seconds": 0.139003,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000815125,
+              0.001015583,
+              0.020698833,
+              0.021657125
+            ],
+            "core": [
+              0.031947541,
+              0.025655084
+            ],
+            "overlap": [
+              0.00091575,
+              0.018808917
+            ],
+            "wait": [
+              1e-06,
+              0.00629
+            ]
+          },
+          "decode": 0.075253
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 2,
+          "seconds": 0.948946,
+          "admission": 0.878238,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.034918916,
+            "read_overlap": 0.0,
+            "seconds": 0.133157,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000832917,
+              0.00086025,
+              0.019160667,
+              0.020269792
+            ],
+            "core": [
+              0.023416418,
+              0.022836791
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.024864,
+              0.024473
+            ]
+          },
+          "decode": 0.070459
+        },
+        {
+          "mode": 3,
+          "seconds": 0.925944,
+          "admission": 0.852791,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.047122541,
+            "read_overlap": 0.025510249,
+            "seconds": 0.097894,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000809583,
+              0.000815917,
+              0.021266875,
+              0.020326625
+            ],
+            "core": [
+              0.026704416,
+              0.023835001
+            ],
+            "overlap": [
+              0.000815917,
+              0.020144126
+            ],
+            "wait": [
+              1e-06,
+              0.002285
+            ]
+          },
+          "decode": 0.073015
+        },
+        {
+          "mode": 1,
+          "seconds": 1.010909,
+          "admission": 0.937196,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.073405
+        },
+        {
+          "mode": 0,
+          "seconds": 0.911157,
+          "admission": 0.84043,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.070237
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 3,
+          "seconds": 0.960737,
+          "admission": 0.886865,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.052924084,
+            "read_overlap": 0.029805417,
+            "seconds": 0.127258,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000850208,
+              0.000954375,
+              0.019711375,
+              0.021442917
+            ],
+            "core": [
+              0.037810042,
+              0.034921626
+            ],
+            "overlap": [
+              0.000954375,
+              0.019100709
+            ],
+            "wait": [
+              1e-06,
+              0.015185
+            ]
+          },
+          "decode": 0.07373
+        },
+        {
+          "mode": 0,
+          "seconds": 0.90715,
+          "admission": 0.813153,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.09386
+        },
+        {
+          "mode": 2,
+          "seconds": 0.963567,
+          "admission": 0.89365,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.037741417,
+            "read_overlap": 0.0,
+            "seconds": 0.162717,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.00081,
+              0.0011815,
+              0.020480917,
+              0.019316792
+            ],
+            "core": [
+              0.03743646,
+              0.026823251
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.044589,
+              0.028444
+            ]
+          },
+          "decode": 0.069767
+        },
+        {
+          "mode": 1,
+          "seconds": 0.952906,
+          "admission": 0.882644,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.070111
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    },
+    {
+      "runs": [
+        {
+          "mode": 0,
+          "seconds": 0.92832,
+          "admission": 0.855009,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.073163
+        },
+        {
+          "mode": 1,
+          "seconds": 0.951142,
+          "admission": 0.874081,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.0,
+            "read_overlap": 0.0,
+            "seconds": 0.0,
+            "packs": 0,
+            "rows": 0,
+            "gpu": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "core": [
+              0.0,
+              0.0
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.0,
+              0.0
+            ]
+          },
+          "decode": 0.076823
+        },
+        {
+          "mode": 3,
+          "seconds": 0.910564,
+          "admission": 0.844443,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.04453725,
+            "read_overlap": 0.028237332,
+            "seconds": 0.109939,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.0008985,
+              0.000881292,
+              0.019947292,
+              0.019427625
+            ],
+            "core": [
+              0.030297666,
+              0.029874458
+            ],
+            "overlap": [
+              0.000881292,
+              0.019262
+            ],
+            "wait": [
+              2e-06,
+              0.006954
+            ]
+          },
+          "decode": 0.06598
+        },
+        {
+          "mode": 2,
+          "seconds": 0.929335,
+          "admission": 0.857154,
+          "pipeline": {
+            "depth": 2,
+            "gather": 0.037627583,
+            "read_overlap": 0.0,
+            "seconds": 0.138528,
+            "packs": 1,
+            "rows": 1024,
+            "gpu": [
+              0.000756333,
+              0.000851375,
+              0.017846375,
+              0.018072417
+            ],
+            "core": [
+              0.024442208,
+              0.028642792
+            ],
+            "overlap": [
+              0.0,
+              0.0
+            ],
+            "wait": [
+              0.026065,
+              0.029895
+            ]
+          },
+          "decode": 0.072027
+        }
+      ],
+      "comparisons": [
+        {
+          "mode": 0,
+          "top": 0,
+          "scores": 16,
+          "state_equal": false
+        },
+        {
+          "mode": 1,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        },
+        {
+          "mode": 2,
+          "top": 0,
+          "scores": 0,
+          "state_equal": true
+        }
+      ]
+    }
+  ]
+}

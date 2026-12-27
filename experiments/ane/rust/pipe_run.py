@@ -6,7 +6,10 @@ import sys
 
 import live
 
-live.OUT = live.D / "pipe-live"
+depth = 0
+if len(sys.argv) > 1 and sys.argv[1] in ("1", "2"):
+    depth = int(sys.argv.pop(1))
+live.OUT = live.D / (f"pipe-depth-{depth}" if depth else "pipe-live")
 live.OUT.mkdir(exist_ok=True)
 arms = ["gpu", "whole", "split", "overlap"]
 
@@ -44,12 +47,15 @@ def report():
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if args == ["compare"]:
+        live.run(8, "match-depth", block=True, pipeline=3, depth=depth)
+        sys.exit()
     if not args or args == ["match"]:
-        live.run(8, "match", block=True, pipeline=3)
+        live.run(8, "match", block=True, pipeline=3, depth=depth)
     if not args or args == ["live"]:
         for arm in ("whole", "overlap", "split", "gpu"):
-            live.run(16, arm, block=True, pipeline=arms.index(arm))
+            live.run(16, arm, block=True, pipeline=arms.index(arm), depth=depth)
     if args in ([], ["report"], ["live"]):
         report()
     elif args != ["match"]:
-        raise SystemExit("usage: pipe_run.py [match|live|report]")
+        raise SystemExit("usage: pipe_run.py [1|2] [match|live|report|compare]")

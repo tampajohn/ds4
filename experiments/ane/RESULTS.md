@@ -367,3 +367,7 @@ The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust pre
 ## Double-buffered block zero
 
 [The double-buffering trials](rust/pipe-results/README.md) reuse disjoint rows for two session groups. Core AI tail A overlaps Metal scan B, and tail B overlaps Metal experts A. Against a serial split at identical widths, the scan-through-experts interval improved in all eight matched repetitions, with a 13.5% median time reduction. The complete matched cycle improved by only 0.3% and remained 0.7% slower than GPU-only. The split is benchmark-only.
+
+## Cross-request overlap across recurrent layers
+
+[The extended pipeline](rust/depth-results/README.md) holds two groups apart through layer 2, then rejoins them before full attention. In the matched C=16 experiment, Metal covered 76% of the second Core AI tail and the earlier n-gram read covered much of the first. Median total blocking at the two tail fences fell from 52 ms to 4 ms. The complete cycle improved 0.7% versus serial splitting and was 4.1% slower than GPU-only. In one C=32 run GPU-only reached 35.18 tokens/s versus 33.18 for the extended pipeline. All four arms solved 96 of 96 synthetic repairs. The three hybrid schedules produced byte-identical admission scores and generated text.

@@ -15,14 +15,21 @@ static int pipe_match(ds4_engine *e, int ctx, ds4_session_snapshot *snapshot,
     ds4_qwen4_gpu_graph *g = &batch[0].session->qwen4_graph;
     size_t hist = ds4_gpu_tensor_bytes(g->layer_lin_hist[0]);
     size_t state = ds4_gpu_tensor_bytes(g->layer_lin_state[0]);
-    size_t cache = 8 * (hist + state);
+    // The depth sweep compares unsplit, then concurrent rejoin at layers 1, 2 and 3.
+    const bool sweep = getenv("DS4_PIPE_COMPARE") != NULL;
+    const unsigned checked = sweep ? 2 : pipe_depth;
+    size_t ple = checked ? ds4_gpu_tensor_bytes(g->ple_hist) : 0;
+    size_t stride = (checked + 1) * (hist + state) + ple;
+    size_t cache = 8 * stride;
     unsigned char *saved = xmalloc(4 * cache);
     bench_live = true;
-    printf("{\"c\":16,\"cycles\":[");
+    printf("{\"c\":16,\"sweep\":%d,\"cycles\":[", sweep);
     for (int rep = 0; rep <= 8; rep++) {
         printf("%s{\"runs\":[", rep ? "," : "");
         for (int side = 0; side < 4; side++) {
-            pipe_mode = order[rep % 4][side];
+            const int arm = order[rep % 4][side];
+            pipe_mode = sweep ? (arm ? PIPE_OVERLAP : PIPE_WHOLE) : arm;
+            if (sweep) pipe_depth = arm ? arm - 1 : 0;
             pipe_totals = (pipe_metrics){0};
             p->shared = pipe_mode == PIPE_GPU ? NULL : mapping;
             request_state req[16] = {0};
@@ -42,23 +49,27 @@ static int pipe_match(ds4_engine *e, int ctx, ds4_session_snapshot *snapshot,
             p->decode_end = now_sec();
             live_admit(e, ctx, req, batch, jobs, count, ids, 8, 1, begin, false, &m, &admission, p);
             double wall = now_sec() - begin;
-            printf("%s{\"mode\":%d,\"seconds\":%.9f,\"admission\":%.9f,", side ? "," : "", pipe_mode, wall, admission);
+            printf("%s{\"mode\":%d,\"seconds\":%.9f,\"admission\":%.9f,", side ? "," : "", arm, wall, admission);
             pipe_stats(&pipe_totals);
             printf("\"decode\":%.9f}", p->decode_end - p->decode_start);
             fflush(stdout);
             for (int i = 0; i < 8; i++) {
                 g = &batch[i].session->qwen4_graph;
-                unsigned char *dst = saved + cache * pipe_mode + i * (hist + state);
-                if (!ds4_gpu_tensor_read(g->layer_lin_hist[0], 0, dst, hist) ||
-                    !ds4_gpu_tensor_read(g->layer_lin_state[0], 0, dst + hist, state)) fail("state read");
+                unsigned char *dst = saved + cache * arm + i * stride;
+                for (unsigned il = 0; il <= checked; il++) {
+                    if (!ds4_gpu_tensor_read(g->layer_lin_hist[il], 0, dst, hist) ||
+                        !ds4_gpu_tensor_read(g->layer_lin_state[il], 0, dst + hist, state)) fail("state read");
+                    dst += hist + state;
+                }
+                if (ple && !ds4_gpu_tensor_read(g->ple_hist, 0, dst, ple)) fail("PLE state read");
                 batch[i].token = req[i].parent;
             }
             for (int pass = 0; pass < 2; pass++) {
                 if (pass && ds4_sessions_eval_batch(batch, 8, err, sizeof(err))) fail(err);
                 for (int i = 0; i < 8; i++) {
                     int j = 8 * pass + i;
-                    parents[pipe_mode][j] = ds4_session_argmax(batch[i].session);
-                    memcpy(scores + bytes * (16 * pipe_mode + j), batch[i].session->logits, bytes);
+                    parents[arm][j] = ds4_session_argmax(batch[i].session);
+                    memcpy(scores + bytes * (16 * arm + j), batch[i].session->logits, bytes);
                 }
             }
         }
@@ -74,7 +85,8 @@ static int pipe_match(ds4_engine *e, int ctx, ds4_session_snapshot *snapshot,
         }
         printf("]}");
     }
-    if (bench_ple_used != 27 * 1024 || p->calls != 27) fail("pipeline coverage");
+    const unsigned expected = sweep ? 36 : 27;
+    if (bench_ple_used != expected * 1024 || p->calls != (int)expected) fail("pipeline coverage");
     puts("]}");
     rs_close(p->queue);
     live_project(0, mapping);

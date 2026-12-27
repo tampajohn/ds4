@@ -126,6 +126,11 @@ static int jobs(ds4_engine *e, const ds4_engine_options *opt, const char *src, i
             fail(err);
     }
 #ifdef DS4_PIPE_ZERO
+    if (getenv("DS4_PIPE_DEPTH")) {
+        const char *depth = getenv("DS4_PIPE_DEPTH");
+        if (strcmp(depth, "1") && strcmp(depth, "2")) fail("pipeline depth must be 1 or 2");
+        pipe_depth = atoi(depth);
+    }
     if (getenv("DS4_PLE_MATCH") && plain)
         return pipe_match(e, opt->context_size, &snapshot, batch, cases, count);
     if (!getenv("DS4_PIPE_MODE")) fail("missing pipeline mode");

@@ -412,3 +412,19 @@ python3 -m unittest discover -s "$a" -p 'test_*.py'
 ```
 
 Use `pipe_run.py match` for the snapshot experiment, `pipe_run.py live` for the four C=32 runs, or `pipe_run.py report` to rescore local live traces. The driver writes under `../ane-ds4/pipe-live`. The table generator also accepts `experiments/ane/rust/pipe-results` to replay the published measurements without a model.
+
+### Cross-request overlap through multiple layers
+
+[Results and schedule](rust/depth-results/README.md). Use the same Qwen4 bundle, repair fixtures, paired INT4 assets, Xcode and Rust build as [double buffering](#double-buffered-block-zero). No additional model conversion is needed. Allow roughly 730 MiB for local score vectors and additional space for temporary session snapshots.
+
+```sh
+a=experiments/ane
+d=../ane-ds4
+make -j2 -f "$a/Makefile" "$d/pipe-rs"
+python3 "$a/rust/pipe_run.py" 2
+python3 "$a/rust/pipe_run.py" 2 compare
+python3 "$a/rust/depth_table.py" "$d/pipe-depth-2"
+python3 -m unittest discover -s "$a" -p 'test_*.py'
+```
+
+The first argument selects how many additional recurrent layers to process separately. Omit it for the original block-zero test. Values 1 and 2 write to separate local directories. The optional second argument accepts `match` for the primary snapshot trial, `live` for C=32, `report` to rescore saved live files, or `compare` to rotate the rejoin point in one process. The depth report also accepts `experiments/ane/rust/depth-results` without model weights. The benchmark is separate from DS4 serving.

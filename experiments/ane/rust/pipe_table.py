@@ -32,6 +32,14 @@ def verify(p, mode, packs, rows):
     )
     if packs:
         assert min(p["gpu"] + p["core"]) > 0
+    if "depth" in p:
+        assert p["depth"] in (0, 1, 2)
+        assert 0 <= p["read_overlap"] <= p["gather"] + 1e-8 <= p["seconds"] + 2e-8
+        assert p["read_overlap"] + p["overlap"][0] <= p["core"][0] + 1e-8
+        if not p["depth"] or not packs:
+            assert p["gather"] == 0
+        if mode != 3:
+            assert p["read_overlap"] == 0
     for j, v in enumerate(p["overlap"]):
         assert v <= min(p["gpu"][j + 1], p["core"][j]) + 1e-8
         if mode != 3:
@@ -104,7 +112,11 @@ def tables(match, rows):
         "| C=16 overlap window | Metal ms | Core AI ms | Overlap ms | Core AI covered |"
     )
     print("|:---|---:|---:|---:|---:|")
-    for j, title in enumerate(("Tail A with scan B", "Tail B with experts A")):
+    depth = overlap[0].get("depth", 0)
+    second = "Tail B with experts A"
+    if depth:
+        second += f" and layers 1–{depth}"
+    for j, title in enumerate(("Tail A with scan B", second)):
 
         def avg(key, index):
             return 1000 * sum(p[key][index] for p in overlap) / len(overlap)
