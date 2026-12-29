@@ -48,3 +48,5 @@ The exported FP16 Core AI predictor agreed with PyTorch on all 160 choices. Maxi
 At each of five depths, one prompt gave zero maximum logit difference for both resumed prefill and one continuation token versus uninterrupted MLX. The local demo selected four passes and returned 6 for the even-number sum. These are narrow correctness checks.
 
 Run the [offline audit](../report.py) with this directory as its argument to regenerate the timing tables and check recorded decisions and counts. The raw summaries are [throughput](throughput.jsonl), [live routing](live.jsonl), [depth sweep and predictor](oracle.json) and [resume checks](resume.json).
+
+[Follow-up with two-depth scheduling on 32 fresh tasks](pair.md)

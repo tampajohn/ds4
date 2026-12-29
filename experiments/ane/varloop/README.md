@@ -59,3 +59,23 @@ printf '%s\n' '{"code":"def add_even(xs):\n    return sum(x for x in xs if x % 2
 This runner targets short output-prediction prompts. It does not modify a model server or expose a network service. A depth change inside a live conversation would require a new cache strategy.
 
 The aggregate results can be audited without model access with `python3 experiments/ane/varloop/report.py experiments/ane/varloop/results`. Local NumPy files contain model-derived features and labels. Keep those, the weights, and the exported Core AI asset outside the repository.
+
+## Predicting the value of one more loop
+
+The [second trial](results/pair.md) compares the original five-depth policy with a predictor restricted to two or three passes. Run these commands after the original sweep and export, using the same environment variables and working directory. Keep the original student asset to reproduce the control. The new student uses a separate asset.
+
+```sh
+"$P" "$A/pair_data.py"
+"$CONVERT" "$A/pair_train.py"
+"$CONVERT" "$A/pair_probe.py"
+"$P" "$A/pair_live.py"
+python3 "$A/pair_report.py" "$V"
+```
+
+For local inference, use the same JSON lines as above with `demo.py packed` or `demo.py free`. To replay the recorded choices and timing tables with the standard library, run `python3 "$A/pair_report.py" "$A/results"`.
+
+### What the student learns
+
+The sequence here is a trajectory through depth during prompt processing. The predictor sees the pooled prefix at visits 6 and 17. It predicts a 32-dimensional depth-two state and uses that state to predict a residual update for depth three. A three-way classifier reads both the state and the update. It estimates the probabilities of losing a correct answer, unchanged correctness and gaining a correct answer. The supervision comes from separate greedy generations at each depth. We also supervise the first 16 state coordinates at both depths and their difference with projected teacher states from loop exit and normalized output. Both projection matrices are fit on training rows only. Validation cross-entropy selects the epoch. This is a single admission decision. The predictor never sees a generated token or changes a live cache depth.
+
+The controller estimates gain as probability of improvement minus probability of regression. Both policies charge 0.05 expected correct answers for each additional loop. The free policy makes independent decisions. The packed policy additionally charges 0.5 expected correct answers for opening a second group and requires at least eight requests on each side of a split. These are exploratory constants chosen before live evaluation. Sorting by gain and scanning all allowed split points maximizes the objective. A tie favors fewer loops. Dispatch remains serial across groups. Both modes send one padded batch to the Core AI worker, which returns three logits per row padded to the original 192-element output width.

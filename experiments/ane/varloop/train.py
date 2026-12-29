@@ -62,7 +62,7 @@ def fit(x, future, y):
     return model.eval()
 
 
-def export(model):
+def export(model, asset="student.aimodel"):
     from coreai_torch import TorchConverter, get_decomp_table
 
     class Student(nn.Module):
@@ -76,9 +76,7 @@ def export(model):
     ep = torch.export.export(
         Student().eval(), (torch.zeros(BATCH, 9216, dtype=torch.float16),)
     ).run_decompositions(get_decomp_table())
-    TorchConverter().add_exported_program(ep).to_coreai().save_asset(
-        ROOT / "student.aimodel"
-    )
+    TorchConverter().add_exported_program(ep).to_coreai().save_asset(ROOT / asset)
 
 
 def main():

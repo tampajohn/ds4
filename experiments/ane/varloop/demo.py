@@ -4,6 +4,7 @@ import json
 import sys
 from contextlib import redirect_stdout
 
+from pair_policy import route
 from policy import Engine
 from serve import generate
 from sweep import encode
@@ -20,9 +21,12 @@ def main():
     ids = encode(bot, [{"prompt": question(r["code"], r["call"])} for r in requests])
     if not all(64 < z.shape[1] <= 1024 for z in ids):
         raise SystemExit("Use a single chunk of 65–1024 encoded tokens per question")
-    engine = Engine()
+    paired = mode in ("packed", "free")
+    engine = Engine("pair.aimodel") if paired else Engine()
     try:
-        outputs, stats = generate(bot, engine, ids, mode)
+        outputs, stats = generate(
+            bot, engine, ids, mode, router=route if paired else None
+        )
     finally:
         engine.close()
     for tokens, p in zip(outputs, stats["passes"], strict=True):

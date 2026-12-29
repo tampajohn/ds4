@@ -23,9 +23,9 @@ def decide(logits):
 
 
 class Engine:
-    def __init__(self):
+    def __init__(self, asset="student.aimodel"):
         self.worker = subprocess.Popen(
-            [ROOT / "project", ROOT / "student.aimodel", str(BATCH), "9216", "192"],
+            [ROOT / "project", ROOT / asset, str(BATCH), "9216", "192"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )

@@ -83,10 +83,14 @@ def check(bot, tasks):
     return errors
 
 
-def generate(bot, engine, ids, mode):
+def generate(bot, engine, ids, mode, *, router=None):
     if not 1 <= len(ids) <= 32:
         raise ValueError("a batch needs 1 to 32 prompts")
-    if not isinstance(mode, int) and mode not in ("individual", "cohort"):
+    if (
+        router is None
+        and not isinstance(mode, int)
+        and mode not in ("individual", "cohort")
+    ):
         raise ValueError("choose an integer depth, individual or cohort")
     begin = time.perf_counter()
     n = len(ids)
@@ -97,10 +101,14 @@ def generate(bot, engine, ids, mode):
         states = [prefix(bot, z) for z in ids]
         features = np.asarray(mx.stack([s[-1] for s in states]))
         t = time.perf_counter()
-        logits = unpack(engine(features))
-        choices = decide(logits)
-        if mode == "cohort":
-            choices = np.full(n, decide(logits.mean(0, keepdims=True))[0])
+        if router is not None:
+            choices = np.asarray(router(engine(features), mode))
+            assert choices.shape == (n,) and np.isin(choices, [2, 3]).all()
+        else:
+            logits = unpack(engine(features))
+            choices = decide(logits)
+            if mode == "cohort":
+                choices = np.full(n, decide(logits.mean(0, keepdims=True))[0])
         prefix_s = t - begin
         route_s = time.perf_counter() - t
     outputs = [None] * n

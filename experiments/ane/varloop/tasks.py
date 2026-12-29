@@ -31,7 +31,7 @@ def question(code, call):
     return f"Predict the exact result of the Python call below. Return only the Python literal, no Markdown or explanation.\n\n{code}\n\nCall: {call}"
 
 
-def sample(limit=128):
+def sample(limit=128, *, by_source=False):
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
 
@@ -71,6 +71,8 @@ def sample(limit=128):
                 :limit
             ]
         )
+    if by_source:
+        return groups
     return [x for pair in zip(*groups) for x in pair]
 
 
