@@ -15,13 +15,23 @@ def depths(confidence, cutoff):
     return [2 if cutoff <= p <= 1 else 3 for p in confidence]
 
 
+def route(scores, cutoff, guard=False):
+    choices = depths([s[2] for s in scores], cutoff)
+    if guard:
+        return [
+            p if 0 <= z[0] < 0.05 else 3 for z, p in zip(scores, choices, strict=True)
+        ]
+    return choices
+
+
 def baseline(probe):
     probe.sample(45)
     return median(probe.sample() for _ in range(7))
 
 
 class Budget:
-    def __init__(self, probe, idle, *, strict=False):
+    def __init__(self, probe, idle, *, strict=False, guard=False):
+        self.guard = guard
         self.strict = strict
         if not math.isfinite(idle) or idle <= 0:
             raise ValueError("invalid idle baseline")
@@ -32,4 +42,4 @@ class Budget:
         sample = self.probe.sample(27)
         cutoff = threshold(sample / self.idle, strict=self.strict)
         self.stats = {"idle_ms": self.idle, "sample_ms": sample, "cutoff": cutoff}
-        return depths(raw[:, 3].tolist(), cutoff)
+        return route(raw[:, 1:4].tolist(), cutoff, self.guard)

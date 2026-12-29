@@ -6,12 +6,13 @@ from pathlib import Path
 from statistics import median
 
 if __package__:
-    from .budget import depths, threshold
+    from .budget import route, threshold
 else:
-    from budget import depths, threshold
+    from budget import route, threshold
 
 MODES = ("stock6", 3, "specialist6", "adaptive")
 QUEUED = ("stock6", 3, "adaptive")
+GUARD = ("stock6", "adaptive")
 OFFSETS = range(0, 256, 32)
 
 
@@ -24,7 +25,9 @@ def audit(rows, modes=MODES):
             for m in modes:
                 r = table[busy, offset, m]
                 assert r["task_hash"] == table[False, offset, "stock6"]["task_hash"]
-                assert r.get("queued", False) == (modes == QUEUED and m != "stock6")
+                assert r.get("queued", False) == (
+                    modes in (QUEUED, GUARD) and m != "stock6"
+                )
                 assert r["dense_bits"] == 6 and r["eos"] == 200006
                 assert 0 < r["decode_s"] <= r["wall"] and 32 <= r["tokens"] <= 2048
                 assert len(r["outcomes"]) == 32 and sum(r["outcomes"]) == r["correct"]
@@ -36,9 +39,10 @@ def audit(rows, modes=MODES):
                 if m == "adaptive":
                     assert r["idle_ms"] > 0
                     assert r["cutoff"] == threshold(
-                        r["sample_ms"] / r["idle_ms"], strict=modes == QUEUED
+                        r["sample_ms"] / r["idle_ms"], strict=modes in (QUEUED, GUARD)
                     )
-                    expected = depths([z[2] for z in r["specialists"]], r["cutoff"])
+                    assert r.get("guard", False) == (modes == GUARD)
+                    expected = route(r["specialists"], r["cutoff"], modes == GUARD)
                 assert len(expected) == 32 and r["passes"] == expected
     return table
 
@@ -72,6 +76,11 @@ def show(table, modes=MODES):
             rows = [table[busy, i, m] for i in OFFSETS]
             print(busy, m, *summarize(rows, stock))
             if m == "adaptive":
+                omitted = [
+                    summarize(rows[:i] + rows[i + 1 :], stock[:i] + stock[i + 1 :])[6]
+                    for i in range(len(rows))
+                ]
+                print("Leave-one-batch-out range (%)", min(omitted), max(omitted))
                 print(
                     "median slowdown",
                     round(median(r["sample_ms"] / r["idle_ms"] for r in rows), 3),
@@ -82,7 +91,13 @@ def show(table, modes=MODES):
 
 if __name__ == "__main__":
     for filename in sys.argv[1:]:
-        modes = QUEUED if Path(filename).name == "queued.jsonl" else MODES
+        modes = (
+            GUARD
+            if Path(filename).name == "guard.jsonl"
+            else QUEUED
+            if Path(filename).name == "queued.jsonl"
+            else MODES
+        )
         show(
             audit(
                 list(map(json.loads, Path(filename).read_text().splitlines())), modes

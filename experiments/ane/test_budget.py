@@ -4,8 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
-from varloop.budget import Budget, depths, threshold
-from varloop.budget_report import audit, summarize
+from varloop.budget import Budget, depths, route, threshold
+from varloop.budget_report import GUARD, QUEUED, audit, summarize
 
 
 class BudgetTests(unittest.TestCase):
@@ -34,3 +34,25 @@ class BudgetTests(unittest.TestCase):
         r["passes"][0] = 5 - r["passes"][0]
         with self.assertRaises(AssertionError):
             audit(rows)
+
+    def test_guard(self):
+        rows = [[0.049, 0, 0.995], [0.05, 0, 0.995], [0.01, 0, 0.98]]
+        self.assertEqual(route(rows, 0.985, True), [2, 3, 3])
+        self.assertEqual(route(rows, 0.985, False), [2, 2, 3])
+        self.assertEqual(threshold(1, strict=True), 0.995)
+        self.assertEqual(threshold(2, strict=True), 0.985)
+
+    def test_followups(self):
+        path = Path(__file__).parent / "varloop/results/adaptive"
+        hashes = set()
+        for name, modes in [("queued", QUEUED), ("guard", GUARD)]:
+            rows = list(
+                map(json.loads, (path / (name + ".jsonl")).read_text().splitlines())
+            )
+            table = audit(rows, modes)
+            current = {r["task_hash"] for r in rows}
+            self.assertTrue(hashes.isdisjoint(current))
+            hashes.update(current)
+            table[True, 32, "adaptive"]["cutoff"] = 0
+            with self.assertRaises(AssertionError):
+                audit(rows, modes)

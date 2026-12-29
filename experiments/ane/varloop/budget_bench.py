@@ -16,8 +16,13 @@ from sweep import encode, score
 from tasks import ROOT, digest, model
 
 
-def main(queued):
-    path = ROOT / "adaptive" / ("queued.jsonl" if queued else "live.jsonl")
+def main(queued, guard):
+    queued = queued or guard
+    path = (
+        ROOT
+        / "adaptive"
+        / ("guard.jsonl" if guard else "queued.jsonl" if queued else "live.jsonl")
+    )
     path.parent.mkdir(exist_ok=True)
     done = (
         {
@@ -27,7 +32,7 @@ def main(queued):
         if path.exists()
         else set()
     )
-    group = fresh(192 if queued else 0)
+    group = fresh(448 if guard else 192 if queued else 0)
     bot = model(6)
     ids = encode(bot, group)
     print(min(z.shape[1] for z in ids), max(z.shape[1] for z in ids))
@@ -37,7 +42,7 @@ def main(queued):
         engine(np.zeros((8, 9216), np.float32))
         native(bot, ids[:4], 6)
         probe = Probe()
-        budget = Budget(probe, baseline(probe), strict=queued)
+        budget = Budget(probe, baseline(probe), strict=queued, guard=guard)
         print("idle", budget.idle)
         with ThreadPoolExecutor(max_workers=1) as pool, path.open("a") as f:
             for i, start in enumerate((0, 192, 32, 64, 96, 224, 128, 160)):
@@ -49,7 +54,12 @@ def main(queued):
                         if queued
                         else ["stock6", "specialist6", "adaptive", 3]
                     )
-                    random.Random(901 + start + busy).shuffle(modes)
+                    if guard:
+                        modes = ["stock6", "adaptive"]
+                        if (i // 2 + busy) % 2:
+                            modes.reverse()
+                    else:
+                        random.Random(901 + start + busy).shuffle(modes)
                     todo = [m for m in modes if (start, busy, m) not in done]
                     if not todo:
                         continue
@@ -78,6 +88,7 @@ def main(queued):
                             ]
                             stats.update(
                                 dense_bits=6,
+                                guard=guard and mode == "adaptive",
                                 queued=queued and mode != "stock6",
                                 mode=mode,
                                 source=tasks[0]["source"],
@@ -106,4 +117,5 @@ def main(queued):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--queued", action="store_true")
-    main(parser.parse_args().queued)
+    parser.add_argument("--guard", action="store_true")
+    main(**vars(parser.parse_args()))

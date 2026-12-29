@@ -397,3 +397,7 @@ At C=32 the six-bit upstream MLX batch generator solved 184/256 tasks in both tr
 ## Six-bit retest
 
 On 256 fresh output-prediction tasks at C=32 the six-bit specialists solved 187 at 162.1 correct/min versus 195 at 147.7 for stock. The four-bit-trained controller on six-bit MLX solved 184, while a seeded random half-batch policy solved 173. See the [full controls and paired results](varloop/results/precision/README.md).
+
+## Adaptive TML loop budgets
+
+Across three C32 trials on 768 new tasks, six-bit adaptive scheduling improved correct answers per minute over paired stock by 1.5–4.0% without a competing process and 4.5–6.0% under synthetic GPU contention. Accuracy ranged from matching stock to three fewer correct answers per 256. Only the first policy changed decisions with load. See the [paired controls and limitations](varloop/results/adaptive/README.md).

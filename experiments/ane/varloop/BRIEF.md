@@ -6,7 +6,7 @@ An extra reasoning pass can fix a coding answer or spoil one that was already co
 
 ## How it works
 
-The Mac runs a frozen [Thinking Machines variable-loop transformer](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) in MLX. Every request goes through two passes of the same 12 layers. Three small predictors running through Core AI estimate whether one more pass will help, hurt or leave the answer stable. The scheduler gives half of each 32-request batch a third pass. All requests share the GPU work before and after that optional pass.
+The Mac runs a frozen [Thinking Machines variable-loop transformer](https://huggingface.co/thinkingmachines/TML-d24-varloop-research) in MLX. Every request goes through two passes of the same 12 layers. Three small predictors running through Core AI estimate whether one more pass will help, hurt or leave the answer stable. The original scheduler gave half of each 32-request batch a third pass. The new scheduler skips that pass when the predictors signal convergence, with a cutoff that varies with measured GPU slowdown. All requests share the GPU work before and after that optional pass.
 
 The design takes inspiration from [BreadChonk's latent prediction research](https://github.com/Chleba/jepa_rsi_llm) and [Neutrino-2's emphasis on memory efficiency](https://huggingface.co/FermionResearch/Neutrino-2). We use our own inference-time controller and MLX quantization. The transformer weights stay frozen during training.
 
@@ -22,8 +22,14 @@ The first four-bit controller trial fell short of stock six-bit accuracy. We the
 
 At the same compute budget, random allocation solved 173. Moving the old controller to the six-bit GPU model solved 184. Whether retraining adds a reliable advantage over that simpler change remains open.
 
+## Adaptive loop budgets
+
+We tested three variants on 768 additional prompts in disjoint sets of 256, replaying each set with and without a competing GPU process. The first policy preserved every stock grading outcome without the worker and delivered 4.0% more correct answers per minute. With the worker it lost one answer and gained 5.4% in useful throughput.
+
+The stricter queued variant lost three answers per condition. Adding a second predictor as a safeguard on a fresh set yielded 202 correct versus 203 for stock, with 2.4% higher useful throughput without the worker and 6.0% higher under synthetic contention. This final variant made the same decisions at both loads. We have evidence for saving GPU work by skipping loops. The incremental value of sensing contention remains open.
+
 ## Decision
 
-Use stock six-bit inference when accuracy comes first. The adaptive decoder is promising for concurrent workloads where throughput matters. It nearly matched fixed two-loop throughput and solved 24 more tasks. These results cover short answers on one M5 Max. The next test should measure sustained performance on longer coding-agent sessions.
+Keep stock six-bit inference for accuracy-sensitive workloads. The next comparison should hold the prompt set and execution path fixed and vary only whether the threshold responds to GPU pressure.
 
-[Six-bit methods](PRECISION.md) · [Latest results](results/precision/README.md) · [Earlier trial](results/specialist/README.md)
+[Adaptive results](results/adaptive/README.md) · [Protocol](ADAPTIVE.md) · [Earlier six-bit results](results/precision/README.md)

@@ -22,6 +22,10 @@ All modes use the same frozen checkpoint, six-bit attention and vocabulary proje
 
 In the first loaded batch the controller skipped a useful pass with a score of 0.973. For a separate test on the next 256 PyX problems, raise the score bounds to 0.995 and 0.985. Submit up to eight prompt prefixes or continuations with MLX async_eval before synchronizing. Keep the same prompt-specific caches and charge all drains to prefill. Compare with the same queued decoder forced to three passes and with unmodified upstream stock. The two trials use different prompts, so their absolute rates do not isolate queueing. Stock is measured again on the second set.
 
+## Improvement guard
+
+On another 256 PyX problems, keep the queued policy and require an improvement score below 0.05 before skipping. This exploratory rule comes from inspecting errors during the queued trial. Alternate stock and guarded order evenly within each load condition. The direct comparison here is with fresh measurements of stock. The queued and guarded runs use different tasks.
+
 ## Run
 
 Use the [six-bit setup](PRECISION.md) and the same trained asset. Use a clean adaptive directory for a new run. The benchmark resumes from completed records.
@@ -31,7 +35,8 @@ Use the [six-bit setup](PRECISION.md) and the same trained asset. Use a clean ad
 "$P" "$A/budget_pressure.py"
 "$P" -u "$A/budget_bench.py"
 "$P" -u "$A/budget_bench.py" --queued
-python3 "$A/budget_report.py" "$V/adaptive/live.jsonl" "$V/adaptive/queued.jsonl"
+"$P" -u "$A/budget_bench.py" --guard
+python3 "$A/budget_report.py" "$V/adaptive/live.jsonl" "$V/adaptive/queued.jsonl" "$V/adaptive/guard.jsonl"
 ```
 
-For [local inference](README.md#local-inference), pipe 2–32 JSON lines into `"$P" "$A/demo.py" adaptive`. Use `adaptive-queued` for the stricter queued version. Supply an optional second argument in milliseconds for a previously measured idle baseline when starting under load. Stats on stderr include the sample, baseline, cutoff and loop counts.
+For [local inference](README.md#local-inference), pipe 2–32 JSON lines into `"$P" "$A/demo.py" adaptive`. Use `adaptive-queued` for the stricter queued version or `adaptive-guard` for the improvement guard. Supply an optional second argument in milliseconds for a previously measured idle baseline when starting under load. Stats on stderr include the sample, baseline, cutoff and loop counts.

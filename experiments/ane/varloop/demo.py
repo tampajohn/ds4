@@ -13,7 +13,8 @@ from tasks import model, question
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "individual"
-    queued = mode == "adaptive-queued"
+    guard = mode == "adaptive-guard"
+    queued = guard or mode == "adaptive-queued"
     if queued:
         mode = "adaptive"
     requests = [json.loads(s) for s in sys.stdin if s.strip()]
@@ -57,7 +58,7 @@ def main():
 
                 probe = Probe()
                 idle = float(sys.argv[2]) if len(sys.argv) > 2 else baseline(probe)
-                budget = Budget(probe, idle, strict=queued)
+                budget = Budget(probe, idle, strict=queued, guard=guard)
             with ThreadPoolExecutor(max_workers=1) as pool:
                 outputs, stats = run(
                     bot,
