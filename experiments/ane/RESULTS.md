@@ -381,3 +381,7 @@ The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust pre
 ## Separate TML variable-loop experiment
 
 At C=32, fixed two passes and learned per-request routing each solved 11 of 32 adapted output-prediction tasks. Mean batch times were 6.58 and 8.59 seconds respectively. See [method and results](varloop/results/README.md).
+
+## Shared mixed-depth MLX decoder
+
+On the M5 Max, combining two- and three-loop requests in one GPU batch processed 203.6 versus 170.7 positions/s with fixed token histories. Top choices differed on 1.65% of positions. A separate ordered Core AI policy solved 52/96 versus 49/96 for random allocation and 54/96 for fixed three. The ranking advantage remains uncertain. See [measurements and limitations](varloop/results/trajectory.md).

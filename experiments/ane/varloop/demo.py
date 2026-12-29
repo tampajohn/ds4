@@ -16,17 +16,31 @@ def main():
     requests = [json.loads(s) for s in sys.stdin if s.strip()]
     if not 1 <= len(requests) <= 32:
         raise SystemExit("Supply 1–32 JSON lines with code and call")
+    shared = mode in ("coach", "observe", "sequence")
+    if shared and len(requests) < 2:
+        raise SystemExit("Mixed scheduling requires at least two requests")
     with redirect_stdout(sys.stderr):
-        bot = model()
+        bot = model(4 if shared else 6)
     ids = encode(bot, [{"prompt": question(r["code"], r["call"])} for r in requests])
     if not all(64 < z.shape[1] <= 1024 for z in ids):
         raise SystemExit("Use a single chunk of 65–1024 encoded tokens per question")
     paired = mode in ("packed", "free")
-    engine = Engine("pair.aimodel") if paired else Engine()
+    asset = "pair" if paired else "student"
+    if shared:
+        asset = "sequence" if mode == "sequence" else "coach"
+    engine = Engine(asset + ".aimodel")
     try:
-        outputs, stats = generate(
-            bot, engine, ids, mode, router=route if paired else None
-        )
+        if shared:
+            from concurrent.futures import ThreadPoolExecutor
+
+            from mixed_trial import run
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                outputs, stats = run(bot, ids, engine, mode, 0, pool)
+        else:
+            outputs, stats = generate(
+                bot, engine, ids, mode, router=route if paired else None
+            )
     finally:
         engine.close()
     for tokens, p in zip(outputs, stats["passes"], strict=True):

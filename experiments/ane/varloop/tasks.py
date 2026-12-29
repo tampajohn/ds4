@@ -81,11 +81,11 @@ def grade(text, gold):
         x = ast.literal_eval(text.strip())
         y = ast.literal_eval(gold)
         return type(x) is type(y) and x == y
-    except (ValueError, SyntaxError, RecursionError):
+    except (TypeError, ValueError, SyntaxError, RecursionError):
         return False
 
 
-def model():
+def model(dense_bits=6):
     import mlx.core as mx
     from huggingface_hub import snapshot_download
     from inkling2_mini.generate import Inkling2Mini
@@ -95,6 +95,7 @@ def model():
     return Inkling2Mini(
         snapshot_download(MODEL, revision=REV, local_files_only=True),
         speculative=False,
+        dense_bits=dense_bits,
         passes=3,
     )
 
