@@ -16,7 +16,7 @@ def main():
     requests = [json.loads(s) for s in sys.stdin if s.strip()]
     if not 1 <= len(requests) <= 32:
         raise SystemExit("Supply 1–32 JSON lines with code and call")
-    trained = mode in ("small", "scaled", "temporal")
+    trained = mode in ("small", "scaled", "temporal", "specialist")
     shared = trained or mode in ("coach", "observe", "sequence")
     if shared and len(requests) < 2:
         raise SystemExit("Mixed scheduling requires at least two requests")
@@ -31,6 +31,8 @@ def main():
         asset = "sequence" if mode == "sequence" else "coach"
     if trained:
         asset = f"pool1/{mode}"
+    if mode == "specialist":
+        asset = "specialist/model"
     engine = Engine(asset + ".aimodel")
     try:
         if shared:
@@ -47,6 +49,7 @@ def main():
                     0,
                     pool,
                     answer_limit=64 if trained else None,
+                    native_stop=mode == "specialist",
                 )
         else:
             outputs, stats = generate(

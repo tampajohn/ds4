@@ -1,5 +1,7 @@
 # Predicting loop depth on an M5 Max
 
+[Project brief](BRIEF.md) · [Specialist controller and stock comparison](results/specialist/README.md) · [Reproduction guide](SPECIALISTS.md)
+
 This experiment uses the frozen [variable-loop research checkpoint](https://huggingface.co/thinkingmachines/TML-d24-varloop-research), through [inkling2-mlx](https://github.com/Quorafind/inkling2-mlx/tree/495e4a92576fd9740e77d6b3eefb5e60092e086d). It is a separate MLX harness in the lab repo. The Neutrino compression format, BreadChonk weights and DS4 server are outside this path.
 
 [M5 Max results and limitations](results/README.md)

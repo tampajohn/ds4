@@ -68,7 +68,18 @@ def rank(logits):
     return allocation("coach", list(map(gain, logits)), 0)
 
 
-def run(bot, ids, engine, mode, seed, pool, *, hindsight=None, answer_limit=None):
+def run(
+    bot,
+    ids,
+    engine,
+    mode,
+    seed,
+    pool,
+    *,
+    hindsight=None,
+    answer_limit=None,
+    native_stop=False,
+):
     begin = time.perf_counter()
     states = []
     work = []
@@ -82,9 +93,14 @@ def run(bot, ids, engine, mode, seed, pool, *, hindsight=None, answer_limit=None
     wait = time.perf_counter()
     gains = []
     observer = None
+    specialists = []
     if work:
         raw = np.concatenate([f.result() for _, f in work])
-        gains = list(map(gain, raw.reshape(-1, 16, 12)[:, :, :3].mean(1)))
+        if mode == "specialist":
+            gains = raw[:, 0].tolist()
+            specialists = raw[:, 1:4].tolist()
+        else:
+            gains = list(map(gain, raw.reshape(-1, 16, 12)[:, :, :3].mean(1)))
         if mode == "observe":
             observer = Observer(pool, engine, np.concatenate([x for x, _ in work]))
     if mode == "hindsight":
@@ -105,13 +121,14 @@ def run(bot, ids, engine, mode, seed, pool, *, hindsight=None, answer_limit=None
         decisions,
         observer=observer,
         max_tokens=answer_limit or 32,
-        stop_at_answer=answer_limit is not None,
+        stop_at_answer=answer_limit is not None and not native_stop,
     )
     mx.synchronize()
     stream = observer.drain() if observer else []
     end = time.perf_counter()
     return outputs, {
         "gains": gains,
+        "specialists": specialists,
         "passes": decisions,
         "wall": end - begin,
         "decode_s": end - start,

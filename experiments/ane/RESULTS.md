@@ -389,3 +389,7 @@ On the M5 Max, combining two- and three-loop requests in one GPU batch processed
 ## Expanded variable-loop study
 
 On 256 held-out output-prediction tasks at C=32, the ordered PyX controller scored 148 after training on 192 prompts and 146 after training on 4,096. Decoder supervision scored 142. Fixed two led throughput and fixed three led accuracy. See [recorded results and replay checks](varloop/results/pool1/README.md).
+
+## Three specialists versus stock
+
+At C=32 the six-bit upstream MLX batch generator solved 184/256 tasks in both trials. The four-bit specialist controller solved 168, versus 163 for shuffle and 172 for the earlier scaled controller. Throughput was 153 correct/min for the specialists versus 157.7 and 195.6 for stock. [Brief](varloop/BRIEF.md) · [Results and numerical qualifications](varloop/results/specialist/README.md)

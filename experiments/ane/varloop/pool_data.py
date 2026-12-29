@@ -22,7 +22,7 @@ def fingerprint(code):
     return digest(ast.dump(tree, include_attributes=False))
 
 
-def select():
+def select(*, candidates=False):
     from huggingface_hub import hf_hub_download
 
     file = hf_hub_download(
@@ -71,6 +71,8 @@ def select():
                 "id": r["id"],
             }
         )
+    if candidates:
+        return chosen
     print("eligible", {s: len(v) for s, v in chosen.items()})
     rows = chosen["pyx"][: TRAIN + VAL + TEST // 2] + chosen["mbpp"][: TEST // 2]
     assert len(rows) == TRAIN + VAL + TEST and len({r["prompt"] for r in rows}) == len(
