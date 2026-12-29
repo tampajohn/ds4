@@ -401,3 +401,7 @@ On 256 fresh output-prediction tasks at C=32 the six-bit specialists solved 187 
 ## Adaptive TML loop budgets
 
 Across three C32 trials on 768 new tasks, six-bit adaptive scheduling improved correct answers per minute over paired stock by 1.5–4.0% without a competing process and 4.5–6.0% under synthetic GPU contention. Accuracy ranged from matching stock to three fewer correct answers per 256. Only the first policy changed decisions with load. See the [paired controls and limitations](varloop/results/adaptive/README.md).
+
+## Continuous TML serving and latent prediction
+
+Admission-only routing improved useful throughput by 3.44% at C=8 and 3.89% at C=16 on disjoint sets of 512 tasks each, with five fewer correct answers overall. Token-level retirement produced identical grades and took longer. The [hardware controls, separate JEPA-style ablation and continuous trial](varloop/results/stream/README.md) distinguish predictor speed from end-to-end performance.

@@ -28,8 +28,14 @@ We tested three variants on 768 additional prompts in disjoint sets of 256, repl
 
 The stricter queued variant lost three answers per condition. Adding a second predictor as a safeguard on a fresh set yielded 202 correct versus 203 for stock, with 2.4% higher useful throughput without the worker and 6.0% higher under synthetic contention. This final variant made the same decisions at both loads. We have evidence for saving GPU work by skipping loops. The incremental value of sensing contention remains open.
 
+## Continuous serving at lower concurrency
+
+On 1,024 new prompts we measured eight queues of 64 at C=8 and eight at C=16. The new classifier skipped a third loop at admission for 265 prompts. It delivered 3.44% and 3.89% more correct answers per minute respectively, solving 852 versus 857 for stock. Rechecking after every token added 1,058 predictor calls for only 15 additional exits. The grades stayed the same and the run took longer.
+
+Core AI with an ANE preference gave the lowest median predictor latency. End-to-end hardware rankings varied in the small pilot. A separate JEPA-style training experiment improved prediction of the next latent state over copying it by 16.4% in mean squared error. The live controller still uses supervised exit heads.
+
 ## Decision
 
-Keep stock six-bit inference for accuracy-sensitive workloads. The next comparison should hold the prompt set and execution path fixed and vary only whether the threshold responds to GPU pressure.
+Keep stock for accuracy-sensitive workloads. Admission-only routing is the strongest of the tested continuous variants. The next useful comparison is a latent-supervised gate against the supervised classifier at a matched number of skips on unseen prompts.
 
-[Adaptive results](results/adaptive/README.md) · [Protocol](ADAPTIVE.md) · [Earlier six-bit results](results/precision/README.md)
+[Continuous results](results/stream/README.md) · [Methods](STREAM.md) · [C=32 adaptive results](results/adaptive/README.md) · [Earlier six-bit results](results/precision/README.md)

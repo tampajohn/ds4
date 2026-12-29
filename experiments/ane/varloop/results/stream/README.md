@@ -34,3 +34,24 @@ Correct answers per minute on the same 32 previously used tasks. Each configurat
 | 8 | On | 83.03 | 93.00 | 93.14 | 90.05 | 96.44 |
 | 16 | Off | 142.29 | 150.90 | 149.64 | 153.47 | 141.96 |
 | 16 | On | 62.58 | 67.02 | 67.32 | 68.75 | 68.60 |
+
+## [Continuous serving on 1,024 new prompts](stream.jsonl)
+
+Each concurrency level received eight disjoint 64-request backlogs. There was no synthetic load. Stock here is three-pass MLX in the same continuous scheduler. Fixed means a 0.9 score cutoff at admission. Token adds a check after each decode step with eligible deep requests. Wins and losses compare individual grades to stock.
+
+| C | Mode | Correct | Wins / losses | Seconds | Correct/min | vs stock | Faster queues |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 8 | Stock | 423/512 | — | 176.30 | 143.96 | — | — |
+| 8 | Fixed | 420/512 | 1 / 4 | 169.23 | 148.91 | +3.44% | 7/8 |
+| 8 | Token | 420/512 | 1 / 4 | 170.39 | 147.89 | +2.73% | 7/8 |
+| 16 | Stock | 434/512 | — | 162.32 | 160.43 | — | — |
+| 16 | Fixed | 432/512 | 1 / 3 | 155.52 | 166.67 | +3.89% | 8/8 |
+| 16 | Token | 432/512 | 1 / 3 | 156.85 | 165.25 | +3.01% | 6/8 |
+
+Across the two workload partitions, fixed skipped a third pass for 265 prompts. It solved 852 versus 857 for stock, gaining two answers and losing seven. It delivered 157.41 versus 151.85 correct answers per minute (+3.66%). The 10% gain and zero net accuracy loss targets were both missed.
+
+Token made 1,451 controller calls versus 393 for fixed, retiring 15 additional requests during generation. That removed 176 third-pass decode positions (6,181 versus 6,357). All grades matched fixed, and total time grew by 2.49 seconds. With these short outputs the extra checks cost more than they saved. Prompt-trained heads may behave differently on rolling histories. Re-entry after an exit remains unsupported.
+
+The small hardware pilot does not establish an ANE-specific end-to-end advantage. Both tested routing modes use the same ANE preference on the full continuous workload. Latent supervision was evaluated offline only. Treat the live results as evidence for admission-time savings on short Python tasks, with a measurable accuracy cost. Stock remains the accuracy reference.
+
+Run `python3 experiments/ane/varloop/stream_report.py experiments/ane/varloop/results/stream` to audit aggregate records and replay comparisons. The script verifies row and depth accounting from completion lengths and exit positions. Raw prompts, generated answers and weights stay local.
