@@ -9,7 +9,7 @@ let widths = args[4].split(separator:",").map { Int($0)! }
 let input = FileHandle.standardInput
 let output = FileHandle.standardOutput
 let model = try await AIModel(contentsOf: URL(fileURLWithPath: args[1]),
-    options: .init(preferredComputeUnitKind: .neuralEngine))
+    options: .init(preferredComputeUnitKind: args.last == "gpu" ? .gpu : .neuralEngine))
 let head = try model.loadFunction(named: "main")!
 let bytes = batch * cols * 4
 var x = NDArray(shape: [batch,cols], scalarType: .float16, strides: [cols,1])

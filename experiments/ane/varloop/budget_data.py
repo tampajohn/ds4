@@ -25,3 +25,23 @@ def fresh(start=0):
     assert len(data) == 256
     assert len({r["prompt"] for r in old + data}) == len(old) + len(data)
     return data
+
+
+def stream_set():
+    """First 1024 unused PyX problems including longer examples."""
+    first = holdout()
+    old = read() + first + holdout(exclude=first) + fresh() + fresh(192) + fresh(448)
+    seen = {problem(r) for r in old}
+    codes = {r["code_hash"] for r in old}
+    data = []
+    for r in select(candidates=True, max_chars=1600)["pyx"]:
+        if problem(r) in seen or r["code_hash"] in codes:
+            continue
+        seen.add(problem(r))
+        codes.add(r["code_hash"])
+        data.append(r)
+        if len(data) == 1024:
+            break
+    assert len(data) == 1024, len(data)
+    assert len({r["prompt"] for r in old + data}) == len(old) + len(data)
+    return data

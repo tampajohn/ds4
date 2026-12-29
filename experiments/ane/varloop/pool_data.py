@@ -22,7 +22,7 @@ def fingerprint(code):
     return digest(ast.dump(tree, include_attributes=False))
 
 
-def select(*, candidates=False):
+def select(*, candidates=False, max_chars=750):
     from huggingface_hub import hf_hub_download
 
     file = hf_hub_download(
@@ -47,7 +47,7 @@ def select(*, candidates=False):
         call = f"{r['entry_point']}({r['input']})"
         if (
             key in seen
-            or len(code) + len(call) > 750
+            or len(code) + len(call) > max_chars
             or len(r["output"]) > 60
             or "<|" in code + call
         ):

@@ -1,6 +1,8 @@
 """Lightweight runtime for the fixed-shape predictor. Costs in accuracy per extra pass."""
 
+import os
 import subprocess
+from pathlib import Path
 
 import numpy as np
 from tasks import ROOT
@@ -23,9 +25,16 @@ def decide(logits):
 
 
 class Engine:
-    def __init__(self, asset="student.aimodel"):
+    def __init__(self, asset="student.aimodel", unit="ane"):
+        if unit not in ("ane", "gpu", "cpu"):
+            raise ValueError(unit)
+        command = [ROOT / "project", ROOT / asset, str(BATCH), "9216", "192", unit]
+        if unit == "cpu":
+            if asset != "safety/model.aimodel":
+                raise ValueError(asset)
+            command = [os.environ["CONVERT"], Path(__file__).with_name("safety_cpu.py")]
         self.worker = subprocess.Popen(
-            [ROOT / "project", ROOT / asset, str(BATCH), "9216", "192"],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )

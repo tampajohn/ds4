@@ -1,0 +1,12 @@
+{"c": 8, "busy": false, "unit": "ane", "calls": 96, "median_ms": 0.617958, "p95_ms": 0.74774025, "max_diff": 0.0, "changed": 0}
+{"c": 8, "busy": false, "unit": "gpu", "calls": 96, "median_ms": 1.214958, "p95_ms": 2.16016675, "max_diff": 0.00146484375, "changed": 0}
+{"c": 8, "busy": false, "unit": "cpu", "calls": 96, "median_ms": 1.264375, "p95_ms": 1.37075975, "max_diff": 0.00146484375, "changed": 0}
+{"c": 8, "busy": true, "unit": "ane", "calls": 96, "median_ms": 0.6660625, "p95_ms": 0.805208, "max_diff": 0.0, "changed": 0}
+{"c": 8, "busy": true, "unit": "gpu", "calls": 96, "median_ms": 0.995104, "p95_ms": 1.7620625, "max_diff": 0.00146484375, "changed": 0}
+{"c": 8, "busy": true, "unit": "cpu", "calls": 96, "median_ms": 1.3018334999999999, "p95_ms": 1.448937, "max_diff": 0.00146484375, "changed": 0}
+{"c": 16, "busy": false, "unit": "ane", "calls": 48, "median_ms": 0.612125, "p95_ms": 0.71340865, "max_diff": 0.0, "changed": 0}
+{"c": 16, "busy": false, "unit": "gpu", "calls": 48, "median_ms": 1.0071249999999998, "p95_ms": 1.3345102, "max_diff": 0.00146484375, "changed": 0}
+{"c": 16, "busy": false, "unit": "cpu", "calls": 48, "median_ms": 1.262, "p95_ms": 1.36337315, "max_diff": 0.00146484375, "changed": 0}
+{"c": 16, "busy": true, "unit": "ane", "calls": 48, "median_ms": 0.6679375000000001, "p95_ms": 0.800917, "max_diff": 0.0, "changed": 0}
+{"c": 16, "busy": true, "unit": "gpu", "calls": 48, "median_ms": 1.2358120000000001, "p95_ms": 2.8735494499999996, "max_diff": 0.00146484375, "changed": 0}
+{"c": 16, "busy": true, "unit": "cpu", "calls": 48, "median_ms": 1.3147915000000001, "p95_ms": 1.431042, "max_diff": 0.00146484375, "changed": 0}
