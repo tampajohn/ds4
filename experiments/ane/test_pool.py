@@ -1,9 +1,12 @@
 """Standard-library audit for the expanded training pool."""
 
 import copy
+import io
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 
-from varloop.pool_report import POLICIES, audit, exact
+from varloop.pool_report import POLICIES, audit, exact, quota_distribution, show
 
 
 class PoolTests(unittest.TestCase):
@@ -34,7 +37,13 @@ class PoolTests(unittest.TestCase):
                         "gains": list(range(32)),
                     }
                 )
-        audit(rows)
+        table = audit(rows)
+        self.assertEqual(set(quota_distribution(table)), {0})
+        table[0, 3]["outcomes"][0] = True
+        d = quota_distribution(table)
+        self.assertEqual(set(d), {0, 1})
+        self.assertEqual(d[0], d[1])
+        table[0, 3]["outcomes"][0] = False
         for k, v in [
             ("offset", 0),
             ("source", "pyx"),
@@ -46,3 +55,9 @@ class PoolTests(unittest.TestCase):
             bad[-1][k] = v
             with self.assertRaises(AssertionError):
                 audit(bad)
+
+    def test_result(self):
+        root = Path(__file__).parent / "varloop" / "results" / "pool1"
+        with redirect_stdout(io.StringIO()) as b:
+            show(root)
+        self.assertIn(b.getvalue(), (root / "README.md").read_text())

@@ -40,6 +40,19 @@ class Trace:
 
 def collect(bot, tasks):
     ids = encode(bot, tasks)
+    for i, z in enumerate(ids):
+        if z.shape[1] <= 64:
+            task = tasks[i]
+            ids[i] = encode(
+                bot,
+                [
+                    {
+                        **task,
+                        "prompt": "Use Python semantics for the following task. "
+                        + task["prompt"],
+                    }
+                ],
+            )[0]
     assert all(64 < z.shape[1] <= 1024 for z in ids)
     prepared = {2: [], 3: []}
     features = []

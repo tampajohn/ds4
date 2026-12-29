@@ -41,3 +41,7 @@ python3 "$A/pool_report.py" "$V/pool1"
 Completed collection files are atomically renamed and can be resumed. Batch bounds are zero-based, end exclusive. On identical machines running the same versions, independent ranges such as `--start 0 --end 68` and `--start 68 --end 136` can run separately. Combine the numbered files in the same local pool1 folder before training. No interconnect or distributed model runtime is required. Training checks row identities. Keep model and trace files outside Git.
 
 Use `demo.py scaled` or `demo.py temporal` with 2–32 JSON lines in the [existing format](README.md#local-inference). Run `python3 experiments/ane/varloop/pool_report.py experiments/ane/varloop/results/pool1` to audit the saved records without MLX.
+
+### Ranking check
+
+The report also evaluates every possible random 16-of-32 allocation on the fixed outputs, using exact counts rather than repeated model runs. Within a batch it counts ways to select each combination of gains, regressions and unchanged outcomes. It convolves the eight distributions, assuming independent draws per batch. The upper tail is the fraction of random allocations with at least the policy's replay score. This diagnostic holds the fixed outputs constant. It cannot capture the numerical effects of a changed GPU batch or establish a speed advantage.

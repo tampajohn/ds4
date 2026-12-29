@@ -385,3 +385,7 @@ At C=32, fixed two passes and learned per-request routing each solved 11 of 32 a
 ## Shared mixed-depth MLX decoder
 
 On the M5 Max, combining two- and three-loop requests in one GPU batch processed 203.6 versus 170.7 positions/s with fixed token histories. Top choices differed on 1.65% of positions. A separate ordered Core AI policy solved 52/96 versus 49/96 for random allocation and 54/96 for fixed three. The ranking advantage remains uncertain. See [measurements and limitations](varloop/results/trajectory.md).
+
+## Expanded variable-loop study
+
+On 256 held-out output-prediction tasks at C=32, the ordered PyX controller scored 148 after training on 192 prompts and 146 after training on 4,096. Decoder supervision scored 142. Fixed two led throughput and fixed three led accuracy. See [recorded results and replay checks](varloop/results/pool1/README.md).

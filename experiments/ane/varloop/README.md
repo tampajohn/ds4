@@ -83,3 +83,7 @@ The controller estimates gain as probability of improvement minus probability of
 ## Trajectory forecasting and mixed-depth decoding
 
 See the [implementation and reproduction guide](TRAJECTORY.md) and [benchmarks](results/trajectory.md) for 4-bit and 6-bit comparisons, Core AI routing, and sharing one GPU batch between requests with different loop counts.
+
+## Larger training corpus
+
+The [4,096-prompt study](POOL.md) compares the same ordered architecture at two training sizes and tests additional supervision from generated hidden states. See [live PyX and MBPP results](results/pool1/README.md).

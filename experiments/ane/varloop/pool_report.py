@@ -3,6 +3,7 @@
 import json
 import math
 import sys
+from collections import Counter
 from pathlib import Path
 
 POLICIES = (2, 3, "shuffle", "sequence", "small", "scaled", "temporal")
@@ -70,6 +71,31 @@ def replay(table, mode):
     return result
 
 
+def quota_distribution(table):
+    """Exact distribution under uniform, independent 16-of-32 selection."""
+    dist = Counter({0: 1})
+    for offset in range(0, 256, 32):
+        a, b = (table[offset, m]["outcomes"] for m in (2, 3))
+        gains = sum(y and not x for x, y in zip(a, b, strict=True))
+        losses = sum(x and not y for x, y in zip(a, b, strict=True))
+        ties = 32 - gains - losses
+        batch = Counter()
+        for w in range(min(gains, 16) + 1):
+            for l in range(min(losses, 16 - w) + 1):
+                k = 16 - w - l
+                if k <= ties:
+                    batch[sum(a) + w - l] += (
+                        math.comb(gains, w) * math.comb(losses, l) * math.comb(ties, k)
+                    )
+        assert sum(batch.values()) == math.comb(32, 16)
+        combined = Counter()
+        for x, u in dist.items():
+            for y, v in batch.items():
+                combined[x + y] += u * v
+        dist = combined
+    return dist
+
+
 def show(root):
     fit = json.loads((root / "fit.json").read_text())
     assert len(fit["training_labels"]) == 4096 and len(fit["validation_labels"]) == 256
@@ -105,6 +131,15 @@ def show(root):
     print(
         f"Random ranking would solve {(replay(table, 2) + replay(table, 3)) / 2:g} on average when replaying the fixed outputs."
     )
+    dist = quota_distribution(table)
+    print(f"Best possible replay at the same quota is {max(dist)}/256.")
+    for m in ("sequence", "small", "scaled", "temporal"):
+        threshold = replay(table, m)
+        chance = sum(v for x, v in dist.items() if x >= threshold) / sum(dist.values())
+        print(
+            f"* Random allocation matches or beats {m} on {100 * chance:.2f}% of possible replay allocations."
+        )
+    print()
     for mode in ("small", "scaled", "temporal"):
         v = fit["models"][mode]
         print(
