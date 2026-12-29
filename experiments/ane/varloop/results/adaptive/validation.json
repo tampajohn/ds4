@@ -1,0 +1,56 @@
+[
+  {
+    "cutoff": 0.995,
+    "skips": 23,
+    "wins": 0,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.985,
+    "skips": 48,
+    "wins": 0,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.98,
+    "skips": 55,
+    "wins": 1,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.975,
+    "skips": 62,
+    "wins": 1,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.97,
+    "skips": 66,
+    "wins": 1,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.965,
+    "skips": 71,
+    "wins": 1,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.96,
+    "skips": 74,
+    "wins": 1,
+    "losses": 0
+  },
+  {
+    "cutoff": 0.95,
+    "skips": 84,
+    "wins": 1,
+    "losses": 4
+  },
+  {
+    "cutoff": 0.9,
+    "skips": 110,
+    "wins": 1,
+    "losses": 9
+  }
+]

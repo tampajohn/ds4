@@ -22,7 +22,7 @@ def proxy(text, layers):
     )
 
 
-def pause(bot, ids):
+def pause(bot, ids, *, queued=False):
     text = bot.model.language_model.model
     cache = bot.model.make_cache(passes=2)
     layers = list(text.layers)
@@ -53,7 +53,7 @@ def pause(bot, ids):
         pass
     assert len(points) == 3 and len(saved) == 2
     features = mx.stack(points).reshape(-1)
-    mx.eval(features, _cache_arrays(cache), saved)
+    (mx.async_eval if queued else mx.eval)(features, _cache_arrays(cache), saved)
     return cache, saved, features
 
 

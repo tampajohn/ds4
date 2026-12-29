@@ -13,15 +13,25 @@ from tasks import model, question
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "individual"
+    queued = mode == "adaptive-queued"
+    if queued:
+        mode = "adaptive"
     requests = [json.loads(s) for s in sys.stdin if s.strip()]
     if not 1 <= len(requests) <= 32:
         raise SystemExit("Supply 1–32 JSON lines with code and call")
-    trained = mode in ("small", "scaled", "temporal", "specialist", "specialist6")
+    trained = mode in (
+        "small",
+        "scaled",
+        "temporal",
+        "specialist",
+        "specialist6",
+        "adaptive",
+    )
     shared = trained or mode in ("coach", "observe", "sequence")
     if shared and len(requests) < 2:
         raise SystemExit("Mixed scheduling requires at least two requests")
     with redirect_stdout(sys.stderr):
-        bot = model(4 if shared and mode != "specialist6" else 6)
+        bot = model(4 if shared and mode not in ("specialist6", "adaptive") else 6)
     ids = encode(bot, [{"prompt": question(r["code"], r["call"])} for r in requests])
     if not all(64 < z.shape[1] <= 1024 for z in ids):
         raise SystemExit("Use a single chunk of 65–1024 encoded tokens per question")
@@ -31,8 +41,8 @@ def main():
         asset = "sequence" if mode == "sequence" else "coach"
     if trained:
         asset = f"pool1/{mode}"
-    if mode in ("specialist", "specialist6"):
-        asset = mode + "/model"
+    if mode in ("specialist", "specialist6", "adaptive"):
+        asset = ("specialist6" if mode == "adaptive" else mode) + "/model"
     engine = Engine(asset + ".aimodel")
     try:
         if shared:
@@ -40,6 +50,14 @@ def main():
 
             from mixed_trial import run
 
+            budget = None
+            if mode == "adaptive":
+                from budget import Budget, baseline
+                from budget_pressure import Probe
+
+                probe = Probe()
+                idle = float(sys.argv[2]) if len(sys.argv) > 2 else baseline(probe)
+                budget = Budget(probe, idle, strict=queued)
             with ThreadPoolExecutor(max_workers=1) as pool:
                 outputs, stats = run(
                     bot,
@@ -49,7 +67,9 @@ def main():
                     0,
                     pool,
                     answer_limit=64 if trained else None,
-                    native_stop=mode in ("specialist", "specialist6"),
+                    budget=budget,
+                    queued=queued,
+                    native_stop=mode in ("specialist", "specialist6", "adaptive"),
                 )
         else:
             outputs, stats = generate(

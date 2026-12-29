@@ -79,13 +79,17 @@ def run(
     hindsight=None,
     answer_limit=None,
     native_stop=False,
+    budget=None,
+    queued=False,
 ):
     begin = time.perf_counter()
     states = []
     work = []
     # Pipeline the first groups through Core AI while preparing subsequent groups.
     for i in range(0, len(ids), 8):
-        chunk = [pause(bot, z) for z in ids[i : i + 8]]
+        chunk = [pause(bot, z, queued=queued) for z in ids[i : i + 8]]
+        if queued:
+            mx.synchronize()
         states += chunk
         if engine is not None:
             x = np.asarray(mx.stack([s[-1] for s in chunk]))
@@ -96,7 +100,7 @@ def run(
     specialists = []
     if work:
         raw = np.concatenate([f.result() for _, f in work])
-        if mode in ("specialist", "specialist6", "transfer", "convergence"):
+        if mode in ("specialist", "specialist6", "transfer", "convergence", "adaptive"):
             gains = (-raw[:, 3] if mode == "convergence" else raw[:, 0]).tolist()
             specialists = raw[:, 1:4].tolist()
         else:
@@ -106,14 +110,21 @@ def run(
     if mode == "hindsight":
         assert hindsight is not None and engine is None
         gains = hindsight
-    decisions = allocation(mode, gains or [0] * len(ids), seed)
+    if (mode == "adaptive") != (budget is not None) or (budget and not work):
+        raise ValueError("adaptive mode requires a budget and engine")
+    decisions = (
+        budget(raw) if budget else allocation(mode, gains or [0] * len(ids), seed)
+    )
     stall = time.perf_counter() - wait
     prepared = []
     for state, p in zip(states, decisions, strict=True):
         cache = bot.model.make_cache(passes=p)
         logits, _ = finish(bot, state, cache)
-        mx.eval(logits, _cache_arrays(cache))
+        (mx.async_eval if queued else mx.eval)(logits, _cache_arrays(cache))
         prepared.append((logits, cache))
+        # Limit queued work and include the final drain in prefill time.
+        if queued and (len(prepared) % 8 == 0 or len(prepared) == len(ids)):
+            mx.synchronize()
     start = time.perf_counter()
     outputs = decode(
         bot,
@@ -128,6 +139,7 @@ def run(
     end = time.perf_counter()
     return outputs, {
         "gains": gains,
+        **(budget.stats if budget else {}),
         "specialists": specialists,
         "passes": decisions,
         "wall": end - begin,
