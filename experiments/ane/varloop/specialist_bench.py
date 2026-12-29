@@ -28,10 +28,14 @@ def native(bot, ids, bits):
     }
 
 
-def main(bits, repeat=False):
+def main(bits, repeat=False, matched=False):
     assert bits in (4, 6) and (not repeat or bits == 6)
-    (ROOT / "specialist").mkdir(exist_ok=True)
+    folder = ROOT / ("specialist6" if matched else "specialist")
+    folder.mkdir(exist_ok=True)
     group = holdout()
+    if matched:
+        assert not repeat
+        group = holdout(exclude=group)
     bot = model(bits)
     assert bot.passes == 3
     ids = encode(bot, group)
@@ -39,7 +43,7 @@ def main(bits, repeat=False):
         "tokens", min(z.shape[1] for z in ids), max(z.shape[1] for z in ids), bot.eos_id
     )
     assert all(64 < z.shape[1] <= 1024 for z in ids)
-    path = ROOT / "specialist" / ("repeat6.jsonl" if repeat else f"live{bits}.jsonl")
+    path = folder / ("repeat6.jsonl" if repeat else f"live{bits}.jsonl")
     done = set()
     if path.exists():
         done = {
@@ -49,7 +53,22 @@ def main(bits, repeat=False):
     engines = {}
     modes = ["stock" + str(bits)]
     try:
-        if bits == 4:
+        if matched:
+            modes.extend(
+                ["specialist"]
+                if bits == 4
+                else [2, 3, "shuffle", "transfer", "convergence", "specialist6"]
+            )
+            for name in modes:
+                if name in ("specialist", "transfer", "convergence", "specialist6"):
+                    asset = (
+                        "specialist"
+                        if name in ("specialist", "transfer")
+                        else "specialist6"
+                    )
+                    engines[name] = Engine(asset + "/model.aimodel")
+                    engines[name](np.zeros((32, 9216), np.float32))
+        elif bits == 4:
             for mode in ("scaled", "temporal", "specialist"):
                 engines[mode] = Engine(
                     "specialist/model.aimodel"
@@ -84,6 +103,7 @@ def main(bits, repeat=False):
                         score(bot, z, r) for z, r in zip(outputs, tasks, strict=True)
                     ]
                     stats.update(
+                        dense_bits=bits,
                         mode=m,
                         source=tasks[0]["source"],
                         offset=start,
@@ -100,4 +120,4 @@ def main(bits, repeat=False):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]), "--repeat" in sys.argv)
+    main(int(sys.argv[1]), "--repeat" in sys.argv, "--matched" in sys.argv)

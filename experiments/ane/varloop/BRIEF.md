@@ -18,10 +18,12 @@ The design takes inspiration from [BreadChonk's latent prediction research](http
 
 ## How it compares with stock
 
-On 256 fresh Python output-prediction tasks at 32 concurrent requests, the unmodified six-bit MLX batch generator answered **184 correctly** in each of two runs. Our four-bit specialist controller answered **168 correctly**, ahead of random allocation at 163 and behind the earlier controller at 172. The specialist system delivered 153 correct answers per minute. Stock delivered 158 and 196 across its two runs. Timing varied substantially, so the accuracy result is the firmer conclusion.
+The first four-bit controller trial fell short of stock six-bit accuracy. We then regenerated 8,192 trajectories with six-bit projections and retrained all three predictors. On 256 fresh Python output-prediction tasks at 32 concurrent requests, the six-bit specialists delivered **162.1 correct answers per minute** versus **147.7 for stock**. They finished every batch faster, but solved 187 tasks versus stock’s 195.
+
+At the same compute budget, random allocation solved 173. Moving the old controller to the six-bit GPU model solved 184. Whether retraining adds a reliable advantage over that simpler change remains open.
 
 ## Decision
 
-Keep stock six-bit inference as the default for this workload. Preserve the shared decoder for experiments that require mixed depths. The most useful next comparison would run that decoder at the same six-bit precision as stock. Even using the answer key to choose between recorded four-bit outputs would have reached only 183 correct at this loop budget.
+Use stock six-bit inference when accuracy comes first. The adaptive decoder is promising for concurrent workloads where throughput matters. It nearly matched fixed two-loop throughput and solved 24 more tasks. These results cover short answers on one M5 Max. The next test should measure sustained performance on longer coding-agent sessions.
 
-This test covers short answers on one M5 Max. It does not establish a benefit on long coding-agent sessions. [Methods](SPECIALISTS.md) · [Results](results/specialist/README.md)
+[Six-bit methods](PRECISION.md) · [Latest results](results/precision/README.md) · [Earlier trial](results/specialist/README.md)

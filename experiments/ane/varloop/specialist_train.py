@@ -91,10 +91,12 @@ def fit(x, y, seed):
     }
 
 
-def main():
-    (ROOT / "specialist").mkdir(exist_ok=True)
+def main(bits=4):
+    assert bits in (4, 6)
+    folder = "specialist" if bits == 4 else "specialist6"
+    (ROOT / folder).mkdir(exist_ok=True)
     torch.set_num_threads(4)
-    h, y, length, aux = load(0, TRAIN + VAL)
+    h, y, length, aux = load(0, TRAIN + VAL, bits)
     targets = torch.from_numpy(labels(y, length, aux))
     inputs = h[:, :3].reshape(-1, 9216)
     x = (
@@ -104,7 +106,12 @@ def main():
         .reshape(-1, 16, 576)
     )
     heads = []
-    result = {}
+    result = {
+        "dense_bits": bits,
+        "training_correct": y[:TRAIN].sum(0).tolist(),
+        "validation_correct": y[TRAIN:].sum(0).tolist(),
+        "training_tokens": length[:TRAIN].sum(0).tolist(),
+    }
     for j, name in enumerate(("improvement", "regression", "convergence")):
         net, stats = fit(x, targets[:, j], 163 + j)
         heads.append(net)
@@ -113,9 +120,9 @@ def main():
     arbiter = Arbiter(heads).eval()
     val = inputs[TRAIN:]
     ref = arbiter(torch.from_numpy(val)).detach().numpy()
-    torch.save(arbiter.state_dict(), ROOT / "specialist/model.pt")
-    export(arbiter, "specialist/model.aimodel")
-    worker = Engine("specialist/model.aimodel")
+    torch.save(arbiter.state_dict(), ROOT / folder / "model.pt")
+    export(arbiter, f"{folder}/model.aimodel")
+    worker = Engine(f"{folder}/model.aimodel")
     try:
         raw = np.concatenate([worker(a) for a in np.split(val, 8)])
         result["probe"] = measure(worker, val[:32])
@@ -131,8 +138,12 @@ def main():
 
     result["changed"] = int((picked(raw) != picked(ref)).sum())
     print(result, flush=True)
-    (ROOT / "specialist/fit.json").write_text(json.dumps(result) + "\n")
+    (ROOT / folder / "fit.json").write_text(json.dumps(result) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bits", type=int, choices=(4, 6), default=4)
+    main(parser.parse_args().bits)

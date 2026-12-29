@@ -19,13 +19,16 @@ def summary(t, length):
     return np.column_stack([mean, np.log1p(length), movement]).astype(np.float32)
 
 
-def load(start, end):
+def load(start, end, bits=4):
+    assert bits in (4, 6)
+    store = STORE if bits == 4 else STORE.parent / "pool6"
     assert start % 32 == end % 32 == 0
     tasks = read()
     data = []
     for i in range(start, end, 32):
         key = digest("|".join(r["id"] for r in tasks[i : i + 32]))
-        with np.load(STORE / f"batch{i // 32:03d}.npz") as z:
+        with np.load(store / f"batch{i // 32:03d}.npz") as z:
+            assert int(z.get("dense_bits", 4)) == bits
             assert str(z["task_hash"]) == key
             h, y, length = z["h"], z["y"], z["length"]
             assert h.shape == (32, 4, 16, 192) and y.shape == length.shape == (32, 2)

@@ -101,19 +101,23 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--end", type=int, default=(TRAIN + VAL) // BATCH)
+    parser.add_argument("--bits", type=int, choices=(4, 6), default=4)
     args = parser.parse_args()
     assert 0 <= args.start < args.end <= (TRAIN + VAL + TEST) // BATCH
-    bot = model(4)
+    store = STORE if args.bits == 4 else STORE.parent / "pool6"
+    store.mkdir(exist_ok=True)
+    bot = model(args.bits)
     data = read()
     for i in range(args.start, args.end):
-        path = STORE / f"batch{i:03d}.npz"
+        path = store / f"batch{i:03d}.npz"
         if path.exists():
             continue
         mx.reset_peak_memory()
         t = time.monotonic()
         batch = data[i * BATCH : (i + 1) * BATCH]
         result = collect(bot, batch)
-        tm = STORE / f"temp{i:03d}.npz"
+        result["dense_bits"] = args.bits
+        tm = store / f"temp{i:03d}.npz"
         np.savez(tm, **result)
         tm.replace(path)
         y = result["y"]

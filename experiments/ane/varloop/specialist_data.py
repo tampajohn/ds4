@@ -9,8 +9,8 @@ def problem(r):
     return re.sub(r"_\d+$", "", r["key"]) if r["source"] == "mbpp" else r["key"]
 
 
-def holdout():
-    old = read()
+def holdout(*, exclude=()):
+    old = read() + list(exclude)
     seen = {problem(r) for r in old}
     codes = {r["code_hash"] for r in old}
     tests = []

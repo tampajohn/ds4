@@ -393,3 +393,7 @@ On 256 held-out output-prediction tasks at C=32, the ordered PyX controller scor
 ## Three specialists versus stock
 
 At C=32 the six-bit upstream MLX batch generator solved 184/256 tasks in both trials. The four-bit specialist controller solved 168, versus 163 for shuffle and 172 for the earlier scaled controller. Throughput was 153 correct/min for the specialists versus 157.7 and 195.6 for stock. [Brief](varloop/BRIEF.md) · [Results and numerical qualifications](varloop/results/specialist/README.md)
+
+## Six-bit retest
+
+On 256 fresh output-prediction tasks at C=32 the six-bit specialists solved 187 at 162.1 correct/min versus 195 at 147.7 for stock. The four-bit-trained controller on six-bit MLX solved 184, while a seeded random half-batch policy solved 173. See the [full controls and paired results](varloop/results/precision/README.md).

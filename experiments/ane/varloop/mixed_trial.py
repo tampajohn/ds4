@@ -96,8 +96,8 @@ def run(
     specialists = []
     if work:
         raw = np.concatenate([f.result() for _, f in work])
-        if mode == "specialist":
-            gains = raw[:, 0].tolist()
+        if mode in ("specialist", "specialist6", "transfer", "convergence"):
+            gains = (-raw[:, 3] if mode == "convergence" else raw[:, 0]).tolist()
             specialists = raw[:, 1:4].tolist()
         else:
             gains = list(map(gain, raw.reshape(-1, 16, 12)[:, :, :3].mean(1)))
