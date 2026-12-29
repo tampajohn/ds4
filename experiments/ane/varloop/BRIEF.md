@@ -34,8 +34,14 @@ On 1,024 new prompts we measured eight queues of 64 at C=8 and eight at C=16. Th
 
 Core AI with an ANE preference gave the lowest median predictor latency. End-to-end hardware rankings varied in the small pilot. A separate JEPA-style training experiment improved prediction of the next latent state over copying it by 16.4% in mean squared error. The live controller still uses supervised exit heads.
 
+## Live latent prediction
+
+The live JEPA-style gate predicts a compressed third-pass state before the final layer of pass two. It uses that prediction to rank requests. On 192 new PyX tasks the gate skipped a quarter of third passes with the same grades as stock. A follow-up at half the batch lost one or two correct answers. At the exploratory midpoint of 37.5%, the gate preserved every stock grade and delivered 11.99% more correct answers per minute at C=8 and 10.10% more at C=16. All three runs reused the same tasks.
+
+Applying the predicted state directly to the residual gave no additional correct answers at either tested budget. Even the recorded sketch change worsened mean next-token divergence on the diagnostic set. The simpler supervised gate remained competitive throughout.
+
 ## Decision
 
-Keep stock for accuracy-sensitive workloads. Admission-only routing is the strongest of the tested continuous variants. The next useful comparison is a latent-supervised gate against the supervised classifier at a matched number of skips on unseen prompts.
+Use the 37.5% latent gate as a research candidate and retain the supervised gate as a control. Validate both on a new workload before changing the default. Keep stock for accuracy-sensitive use.
 
-[Continuous results](results/stream/README.md) · [Methods](STREAM.md) · [C=32 adaptive results](results/adaptive/README.md) · [Earlier six-bit results](results/precision/README.md)
+[Live latent results](results/latent/README.md) · [Protocol](LATENT.md) · [Continuous results](results/stream/README.md) · [C=32 adaptive results](results/adaptive/README.md)

@@ -1,0 +1,38 @@
+[
+  {
+    "depth": 2,
+    "max_logit_errors": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "depth": 2,
+    "max_logit_errors": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "depth": 3,
+    "max_logit_errors": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "depth": 3,
+    "max_logit_errors": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+]

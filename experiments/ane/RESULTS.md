@@ -405,3 +405,7 @@ Across three C32 trials on 768 new tasks, six-bit adaptive scheduling improved c
 ## Continuous TML serving and latent prediction
 
 Admission-only routing improved useful throughput by 3.44% at C=8 and 3.89% at C=16 on disjoint sets of 512 tasks each, with five fewer correct answers overall. Token-level retirement produced identical grades and took longer. The [hardware controls, separate JEPA-style ablation and continuous trial](varloop/results/stream/README.md) distinguish predictor speed from end-to-end performance.
+
+## Live JEPA-style routing and substitution
+
+On 192 PyX prompts the exploratory 37.5% skip setting matched all stock grades and improved useful throughput by 11.99% at C=8 and 10.10% at C=16. The supervised gate was competitive. Direct state correction changed no grades at the quarter and half budgets. See the [matched controls, distribution diagnostics and limitations](varloop/results/latent/README.md).

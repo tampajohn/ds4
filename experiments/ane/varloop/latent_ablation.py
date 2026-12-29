@@ -23,7 +23,7 @@ class Predictor(nn.Module):
         return future, self.score(future).flatten()
 
 
-def fit(x, target, y, seed, alpha):
+def fit(x, target, y, seed, alpha, *, return_model=False):
     torch.manual_seed(seed)
     net = Predictor()
     opt = torch.optim.AdamW(net.parameters(), lr=0.001)
@@ -49,6 +49,8 @@ def fit(x, target, y, seed, alpha):
                 state = copy.deepcopy(net.state_dict())
                 selected = epoch + 1
     net.load_state_dict(state)
+    if return_model:
+        return net.eval()
     with torch.no_grad():
         z, logit = net(x[4096:])
         a, b = y[4096:].T

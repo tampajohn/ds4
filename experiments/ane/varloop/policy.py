@@ -25,14 +25,15 @@ def decide(logits):
 
 
 class Engine:
-    def __init__(self, asset="student.aimodel", unit="ane"):
+    def __init__(self, asset="student.aimodel", unit="ane", *, width=192):
         if unit not in ("ane", "gpu", "cpu"):
             raise ValueError(unit)
-        command = [ROOT / "project", ROOT / asset, str(BATCH), "9216", "192", unit]
+        command = [ROOT / "project", ROOT / asset, str(BATCH), "9216", str(width), unit]
         if unit == "cpu":
-            if asset != "safety/model.aimodel":
+            if asset != "safety/model.aimodel" or width != 192:
                 raise ValueError(asset)
             command = [os.environ["CONVERT"], Path(__file__).with_name("safety_cpu.py")]
+        self.width = width
         self.worker = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -45,10 +46,10 @@ class Engine:
         data[: len(x)] = x
         self.worker.stdin.write(data.tobytes())
         self.worker.stdin.flush()
-        reply = self.worker.stdout.read(BATCH * 192 * 4)
-        if len(reply) != BATCH * 192 * 4:
+        reply = self.worker.stdout.read(BATCH * self.width * 4)
+        if len(reply) != BATCH * self.width * 4:
             raise RuntimeError("short Core AI output")
-        return np.frombuffer(reply, np.float32).reshape(BATCH, 192)[: len(x)]
+        return np.frombuffer(reply, np.float32).reshape(BATCH, self.width)[: len(x)]
 
     def close(self):
         self.worker.stdin.close()

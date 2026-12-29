@@ -22,7 +22,7 @@ def proxy(text, layers):
     )
 
 
-def pause(bot, ids, *, queued=False):
+def pause(bot, ids, *, queued=False, defer_last=False):
     text = bot.model.language_model.model
     cache = bot.model.make_cache(passes=2)
     layers = list(text.layers)
@@ -40,6 +40,10 @@ def pause(bot, ids, *, queued=False):
 
     def near(x, blocks, c, messages=None):
         points.append(sketch(x))
+        if defer_last and len(points) == 3:
+            assert c is cache[35] and messages is not None
+            saved.append((x, list(blocks), messages))
+            raise Boundary
         return text.layers[17](x, blocks, c, messages=messages)
 
     def stop(x, blocks, c):

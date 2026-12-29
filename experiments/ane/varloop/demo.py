@@ -13,6 +13,7 @@ from tasks import model, question
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "individual"
+    latent = mode in ("latent", "latent-lift", "latent-midpoint", "latent-half")
     guard = mode == "adaptive-guard"
     queued = guard or mode == "adaptive-queued"
     if queued:
@@ -44,9 +45,23 @@ def main():
         asset = f"pool1/{mode}"
     if mode in ("specialist", "specialist6", "adaptive"):
         asset = ("specialist6" if mode == "adaptive" else mode) + "/model"
-    engine = Engine(asset + ".aimodel")
+    engine = (
+        Engine("latent/latent.aimodel", width=3264)
+        if latent
+        else Engine(asset + ".aimodel")
+    )
     try:
-        if shared:
+        if latent:
+            from latent_live import run as predict
+
+            outputs, stats = predict(
+                bot,
+                ids,
+                engine,
+                scale=float(mode == "latent-lift"),
+                eighths={"latent-midpoint": 3, "latent-half": 4}.get(mode, 2),
+            )
+        elif shared:
             from concurrent.futures import ThreadPoolExecutor
 
             from mixed_trial import run
