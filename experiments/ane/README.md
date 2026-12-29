@@ -502,3 +502,7 @@ A sequence containing `w` or `x` allocates C × 128 rows of prefill space in all
 The scheduler processes ready requests in deadline order. The smaller-batch option caps admission at C/4 if the oldest request is a new ticket. A tool return at the head of the queue retains the full C/2 cap. This changes queueing for new work, so inspect first-ticket latency alongside tool-return latency.
 
 The front cache is specific to text inputs at layer zero. No position or history enters these projections. A single worker gathers missing token embeddings, pads the vector count to a multiple of 128, projects those rows on Core AI and restores request order. A full table resets on the next miss. The table reserves about 225 MiB for 4,096 entries plus an ID index. It holds no attention KV, recurrent history, expert results or decoded tokens. Neither model changes nor user boundaries are supported inside one trial. This code is isolated from DS4 serving.
+
+## Variable-depth MLX experiment
+
+The [TML variable-loop harness](varloop/README.md) runs an external Core AI predictor to choose GPU loop counts. See [measurements](varloop/results/README.md).

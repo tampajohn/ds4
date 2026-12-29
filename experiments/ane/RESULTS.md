@@ -377,3 +377,7 @@ The [live scheduler results](rust/LIVE.md) compare Metal with a bounded Rust pre
 [Reversing the order](rust/paired-results/README.md) reversed the original wide hybrid result. [Merged decode and earlier n-gram reads](rust/merged-results/README.md) won all four measured performance comparisons with the merged GPU control twice at C=16. The two-bank GPU control still had lower p95 tool latency in both C=16 runs. C=8 and C=32 showed mixed results.
 
 [Resident full-width admission](rust/resident-results/README.md#full-width-admission) beat the original two-bank GPU schedule on throughput, correct repairs per minute, p95 tool-return time and mean token gap in both passes at C=8, 16 and 32. The hybrid averaged 35.80, 41.59 and 49.34 tokens/s. An equally wide GPU-only control reached 35.69, 41.52 and 49.47. The hybrid led the wide GPU control on tool p95 in all six pairs and won every target metric together in only one. All synthetic repairs passed. These are benchmark-only schedules.
+
+## Separate TML variable-loop experiment
+
+At C=32, fixed two passes and learned per-request routing each solved 11 of 32 adapted output-prediction tasks. Mean batch times were 6.58 and 8.59 seconds respectively. See [method and results](varloop/results/README.md).
