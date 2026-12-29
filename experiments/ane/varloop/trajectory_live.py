@@ -57,7 +57,7 @@ def pause(bot, ids):
     return cache, saved, features
 
 
-def finish(bot, state, cache):
+def finish(bot, state, cache, future=None):
     text = bot.model.language_model.model
     old, (start, end), _ = state
     cache[:18] = old[:18]
@@ -68,6 +68,8 @@ def finish(bot, state, cache):
     def substitute(i):
         def layer(x, blocks, c, messages=None):
             if messages is not None:
+                if i == 17 and future is not None:
+                    future.append(sketch(x))
                 return text.layers[i](x, blocks, c, messages=messages)
             if i in (5, 17):
                 x, history = start if i == 5 else end

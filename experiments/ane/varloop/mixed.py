@@ -51,9 +51,12 @@ def forward(bot, ids, cache, deep, watch=False):
     return lm.logits(out), path
 
 
-def decode(bot, prefills, passes, max_tokens=32, observer=None):
+def decode(bot, prefills, passes, max_tokens=32, observer=None, stop_at_answer=False):
     # All global cache slots use the same row order. The extra slots only
     # contain deep rows. Filtering is stable, preserving the deep prefix.
+    stops = {bot.eos_id}
+    if stop_at_answer:
+        stops.add(bot.ids["<|end_message|>"])
     outputs = [
         [t]
         for t in mx.concatenate(
@@ -61,7 +64,7 @@ def decode(bot, prefills, passes, max_tokens=32, observer=None):
         ).tolist()
     ]
     active = sorted(
-        (i for i, z in enumerate(outputs) if z[0] != bot.eos_id),
+        (i for i, z in enumerate(outputs) if z[0] not in stops),
         key=lambda i: -passes[i],
     )
     if not active or max_tokens == 1:
@@ -94,7 +97,7 @@ def decode(bot, prefills, passes, max_tokens=32, observer=None):
             zip(active, pending.reshape(-1).tolist(), strict=True)
         ):
             outputs[r].append(token)
-            if token != bot.eos_id:
+            if token not in stops:
                 keep.append(k)
         if not keep or j + 1 == max_tokens:
             break

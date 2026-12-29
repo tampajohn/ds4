@@ -16,7 +16,8 @@ def main():
     requests = [json.loads(s) for s in sys.stdin if s.strip()]
     if not 1 <= len(requests) <= 32:
         raise SystemExit("Supply 1–32 JSON lines with code and call")
-    shared = mode in ("coach", "observe", "sequence")
+    trained = mode in ("small", "scaled", "temporal")
+    shared = trained or mode in ("coach", "observe", "sequence")
     if shared and len(requests) < 2:
         raise SystemExit("Mixed scheduling requires at least two requests")
     with redirect_stdout(sys.stderr):
@@ -28,6 +29,8 @@ def main():
     asset = "pair" if paired else "student"
     if shared:
         asset = "sequence" if mode == "sequence" else "coach"
+    if trained:
+        asset = f"pool1/{mode}"
     engine = Engine(asset + ".aimodel")
     try:
         if shared:
@@ -36,7 +39,15 @@ def main():
             from mixed_trial import run
 
             with ThreadPoolExecutor(max_workers=1) as pool:
-                outputs, stats = run(bot, ids, engine, mode, 0, pool)
+                outputs, stats = run(
+                    bot,
+                    ids,
+                    engine,
+                    mode,
+                    0,
+                    pool,
+                    answer_limit=64 if trained else None,
+                )
         else:
             outputs, stats = generate(
                 bot, engine, ids, mode, router=route if paired else None

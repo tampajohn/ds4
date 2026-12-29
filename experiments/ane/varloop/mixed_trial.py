@@ -68,7 +68,7 @@ def rank(logits):
     return allocation("coach", list(map(gain, logits)), 0)
 
 
-def run(bot, ids, engine, mode, seed, pool, *, hindsight=None):
+def run(bot, ids, engine, mode, seed, pool, *, hindsight=None, answer_limit=None):
     begin = time.perf_counter()
     states = []
     work = []
@@ -99,7 +99,14 @@ def run(bot, ids, engine, mode, seed, pool, *, hindsight=None):
         mx.eval(logits, _cache_arrays(cache))
         prepared.append((logits, cache))
     start = time.perf_counter()
-    outputs = decode(bot, prepared, decisions, observer=observer)
+    outputs = decode(
+        bot,
+        prepared,
+        decisions,
+        observer=observer,
+        max_tokens=answer_limit or 32,
+        stop_at_answer=answer_limit is not None,
+    )
     mx.synchronize()
     stream = observer.drain() if observer else []
     end = time.perf_counter()
